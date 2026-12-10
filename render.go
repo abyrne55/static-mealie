@@ -280,29 +280,60 @@ func (c *canvas) disc(cx, cy, rad int, grey uint8) {
 	}
 }
 
+// QR code size targets, in pixels. Codes are kept small enough to leave room
+// between them and the screen bezel, but large enough to scan on a dithered
+// e-ink display.
+const (
+	qrMinPx    = 60 // preferred range for the drawn code's side length
+	qrMaxPx    = 70
+	qrMaxIntPx = 74 // largest side length tolerated for a whole-pixel scale
+	qrMinPPM   = 2  // minimum average pixels per module
+)
+
+// qrLayout picks the drawn side length for a code of n modules per side. It prefers a whole-pixel scale landing in
+// [qrMinPx, qrMaxPx]; failing that, it stretches the code to qrMaxPx with
+// modules of uneven (floor/ceil) width, provided they average at least
+// qrMinPPM pixels; failing that, it falls back to a whole-pixel scale of at
+// most qrMaxIntPx. ok is false if none of these fit.
+func qrLayout(n int) (size int, ok bool) {
+	if s := qrMaxPx / n; s >= 1 && n*s >= qrMinPx {
+		return n * s, true
+	}
+	if qrMaxPx >= qrMinPPM*n {
+		return qrMaxPx, true
+	}
+	if s := qrMinPPM; n*s <= qrMaxIntPx {
+		return n * s, true
+	}
+	return 0, false
+}
+
 // drawQR draws a QR code for text in the header's top-right corner, vertically
-// centred above the header rule with a one-module quiet zone, and returns its
-// width including that quiet zone.
+// centred above the header rule, and returns its width including a one-module
+// quiet zone on its left.
 func (c *canvas) drawQR(text string) (int, error) {
 	code, err := qr.Encode(text, qr.WithECC(qr.ECCLow), qr.WithoutECCBoost())
 	if err != nil {
 		return 0, err
 	}
 	n := code.Size()
-	scale := (pngHeaderH - 6) / (n + 2)
-	if scale < 2 {
+	size, ok := qrLayout(n)
+	if !ok || size > pngHeaderH-6 {
 		return 0, fmt.Errorf("URL too long for a scannable QR code (%d modules)", n)
 	}
-	x0 := pngWidth - pngMargin - n*scale
-	y0 := (pngHeaderH - 6 - n*scale) / 2
+	x0 := pngWidth - pngMargin - size
+	y0 := (pngHeaderH - 6 - size) / 2
+	// Module i spans [i*size/n, (i+1)*size/n), rounded, so widths differ by
+	// at most one pixel when size is not a multiple of n.
+	edge := func(i int) int { return (i*size + n/2) / n }
 	for y := 0; y < n; y++ {
 		for x := 0; x < n; x++ {
 			if code.Module(x, y) {
-				c.rect(x0+x*scale, y0+y*scale, x0+(x+1)*scale, y0+(y+1)*scale, greyBlack)
+				c.rect(x0+edge(x), y0+edge(y), x0+edge(x+1), y0+edge(y+1), greyBlack)
 			}
 		}
 	}
-	return n*scale + scale, nil
+	return size + (size+n-1)/n, nil
 }
 
 func (c *canvas) lines(lines [][]word, x, y, size, lineH int, grey uint8) {
