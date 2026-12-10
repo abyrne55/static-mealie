@@ -18,6 +18,9 @@ func main() {
 		siteURLFlag    = flag.String("out-base-url", "/", "Base URL for sitemap/links; output not standards-compliant unless set to an absolute URL like https://example.com (env: SM_OUT_BASE_URL)")
 		cleanSlateFlag = flag.Bool("clean-slate", false, "Wipe output directory before building (env: SM_CLEAN_SLATE)")
 		noClobberFlag  = flag.Bool("no-clobber", false, "Skip files that already exist (env: SM_NO_CLOBBER)")
+		noPNGFlag      = flag.Bool("no-png", false, "Skip recipe.png output (env: SM_NO_PNG)")
+		fontRegFlag    = flag.String("font-regular", "", "TTF/OTF file to use instead of bundled Liberation Sans Regular for recipe.png (env: SM_FONT_REGULAR)")
+		fontBoldFlag   = flag.String("font-bold", "", "TTF/OTF file to use instead of bundled Liberation Sans Bold for recipe.png (env: SM_FONT_BOLD)")
 		verbose        = flag.Bool("v", false, "Verbose logging")
 	)
 	flag.Parse()
@@ -96,6 +99,37 @@ func main() {
 		}
 	}
 
+	noPNG := *noPNGFlag
+	if !isFlagSet("no-png") {
+		if v := os.Getenv("SM_NO_PNG"); v != "" {
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error: invalid SM_NO_PNG value %q\n", v)
+				os.Exit(1)
+			}
+			noPNG = b
+		}
+	}
+	fontReg, fontBold := *fontRegFlag, *fontBoldFlag
+	if !isFlagSet("font-regular") {
+		if v := os.Getenv("SM_FONT_REGULAR"); v != "" {
+			fontReg = v
+		}
+	}
+	if !isFlagSet("font-bold") {
+		if v := os.Getenv("SM_FONT_BOLD"); v != "" {
+			fontBold = v
+		}
+	}
+	var fonts *FontSet
+	if !noPNG {
+		var err error
+		if fonts, err = LoadFonts(fontReg, fontBold); err != nil {
+			fmt.Fprintf(os.Stderr, "error loading fonts: %v\n", err)
+			os.Exit(1)
+		}
+	}
+
 	if cleanSlate && noClobber {
 		fmt.Fprintln(os.Stderr, "error: --clean-slate and --no-clobber are mutually exclusive")
 		os.Exit(1)
@@ -157,6 +191,8 @@ func main() {
 		OutDir:     outDir,
 		CleanSlate: cleanSlate,
 		NoClobber:  noClobber,
+		NoPNG:      noPNG,
+		Fonts:      fonts,
 	}
 
 	slog.Info("building site", "out", outDir)

@@ -149,6 +149,9 @@ static-mealie --mealie-url http://my-mealie-instance \
 | `--out-base-url` | `SM_OUT_BASE_URL` | Base URL for sitemap/links; output not standards-compliant unless set to an absolute URL like `https://example.com` | `/`          |
 | `--clean-slate`  | `SM_CLEAN_SLATE`  | Wipe output directory before building                                                                               | `false`      |
 | `--no-clobber`   | `SM_NO_CLOBBER`   | Skip files that already exist                                                                                       | `false`      |
+| `--no-png`       | `SM_NO_PNG`       | Skip generating `recipe.png`                                                                                        | `false`      |
+| `--font-regular` | `SM_FONT_REGULAR` | TTF/OTF file to use instead of the bundled Liberation Sans Regular in `recipe.png` (`.ttc` collections unsupported) | *(bundled)*  |
+| `--font-bold`    | `SM_FONT_BOLD`    | TTF/OTF file to use instead of the bundled Liberation Sans Bold in `recipe.png`                                     | *(bundled)*  |
 | `-v`             |                   | Verbose logging                                                                                                     | `false`      |
 
 CLI flags take precedence over environmental variables. `--clean-slate` and `--no-clobber` are mutually exclusive.
@@ -193,6 +196,7 @@ output/
     index.html
     recipe.md
     recipe.json
+    recipe.png      (unless --no-png)
     image.webp      (if recipe has an image)
 ```
 
@@ -222,6 +226,19 @@ Each recipe also gets a `recipe.json` for consumers that want structured data wi
 ```
 
 `heading` is `null` for an ungrouped section, `image` is `null` if the recipe has no image, and `url`/`image` are absolute (built from `--out-base-url`).
+
+### `recipe.png`
+
+Each recipe also gets a 1872x1404, 4-bit greyscale `recipe.png` sized for a TRMNL X, rendered in pure Go (no cgo) with bundled [Liberation Sans](fonts/LICENSE). Ingredients go in the left column and steps flow through the other two. The body text is shrunk (44px down to 20px) until everything fits. If a recipe still doesn't fit at 20px, the steps are truncated with an ellipsis and a warning is logged. Notes are placed whole in any free space below the steps or ingredients; a note that fits nowhere is skipped and a warning is logged. Characters missing from the font (such as `⅓` in some fonts) fall back to plain text like `1/3`, or `?`.
+
+To use another font, mount it into the container (readable by UID 65532):
+
+```sh
+podman run --rm -v ./MyFont-Regular.ttf:/fonts/regular.ttf:ro -v ./MyFont-Bold.ttf:/fonts/bold.ttf:ro \
+  ghcr.io/abyrne55/static-mealie --font-regular /fonts/regular.ttf --font-bold /fonts/bold.ttf ...
+```
+
+An unreadable or unparseable font file is a startup error rather than a silent fallback.
 
 ### Container Volume Permissions
 

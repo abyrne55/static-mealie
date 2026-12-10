@@ -25,6 +25,8 @@ type Site struct {
 	OutDir     string
 	CleanSlate bool
 	NoClobber  bool
+	NoPNG      bool
+	Fonts      *FontSet
 }
 
 func (s *Site) skipIfExists(path string) bool {
@@ -467,6 +469,24 @@ func (s *Site) Build(recipes []Recipe, images map[string][]byte) error {
 			}
 			if err := os.WriteFile(recipeJSONPath, append(data, '\n'), 0o644); err != nil {
 				return fmt.Errorf("write recipe json %s: %w", rv.Slug, err)
+			}
+		}
+
+		recipePNGPath := filepath.Join(recipeDir, "recipe.png")
+		if !s.NoPNG && !s.skipIfExists(recipePNGPath) {
+			fonts := s.Fonts
+			if fonts == nil {
+				var ferr error
+				if fonts, ferr = LoadFonts("", ""); ferr != nil {
+					return fmt.Errorf("load fonts: %w", ferr)
+				}
+				s.Fonts = fonts
+			}
+			data, err := renderRecipePNG(rv, fonts)
+			if err != nil {
+				slog.Error("failed to render recipe PNG", "slug", rv.Slug, "error", err)
+			} else if err := os.WriteFile(recipePNGPath, data, 0o644); err != nil {
+				return fmt.Errorf("write recipe png %s: %w", rv.Slug, err)
 			}
 		}
 	}
