@@ -16,7 +16,7 @@ This simple Golang tool fetches all recipes (including images and notes) from yo
   - …not a single line of Javascript or CGI/server-side scripts
 - Generated sites are responsive/mobile-friendly, lightweight, and support dark mode
 - Easy to run as a cron job or one-shot quadlet/systemd service
-- Written in pure Golang using only stdlib (no dependencies/mods)
+- Written in pure Go with no cgo, and only two third-party modules (`golang.org/x/image` for fonts and `go-qr` for QR codes), both used for `recipe.png`
 - Containerized atop a [Project Hummingbird](https://hummingbird-project.io/) static base image and rebuilt/pushed to GHCR daily (read: pretty darn secure / unlikely to contain CVEs)
 
 ## Quick Start
@@ -149,6 +149,9 @@ static-mealie --mealie-url http://my-mealie-instance \
 | `--out-base-url` | `SM_OUT_BASE_URL` | Base URL for sitemap/links; output not standards-compliant unless set to an absolute URL like `https://example.com` | `/`          |
 | `--clean-slate`  | `SM_CLEAN_SLATE`  | Wipe output directory before building                                                                               | `false`      |
 | `--no-clobber`   | `SM_NO_CLOBBER`   | Skip files that already exist                                                                                       | `false`      |
+| `--no-png`       | `SM_NO_PNG`       | Skip generating `recipe.png`                                                                                        | `false`      |
+| `--font-regular` | `SM_FONT_REGULAR` | TTF/OTF file to use instead of the bundled Liberation Sans Regular in `recipe.png` (`.ttc` collections unsupported) | *(bundled)*  |
+| `--font-bold`    | `SM_FONT_BOLD`    | TTF/OTF file to use instead of the bundled Liberation Sans Bold in `recipe.png`                                     | *(bundled)*  |
 | `-v`             |                   | Verbose logging                                                                                                     | `false`      |
 
 CLI flags take precedence over environmental variables. `--clean-slate` and `--no-clobber` are mutually exclusive.
@@ -193,6 +196,7 @@ output/
     index.html
     recipe.md
     recipe.json
+    recipe.png      (unless --no-png)
     image.webp      (if recipe has an image)
 ```
 
@@ -222,6 +226,26 @@ Each recipe also gets a `recipe.json` for consumers that want structured data wi
 ```
 
 `heading` is `null` for an ungrouped section, `image` is `null` if the recipe has no image, and `url`/`image` are absolute (built from `--out-base-url`).
+
+### `recipe.png`
+
+Each recipe also gets a 1872x1404, 4-bit greyscale `recipe.png` sized for a TRMNL X, rendered in pure Go (no cgo) with bundled [Liberation Sans](fonts/LICENSE).
+
+- **Layout:** the title sits top-left. Ingredients fill the left column, and steps fill the middle column, then the right. Each instruction section gets a black bar.
+- **Yield:** "yields 30 cookies" is right-aligned in the top-right corner (a bare number like `4` becomes "yields 4 servings"). It moves left of the QR code when there is one.
+- **QR code:** if `--out-base-url` is an absolute URL (like `https://example.com`), a QR code linking to the recipe's page is drawn in the top-right corner. Otherwise the corner stays empty.
+- **Text size:** the body text is the largest size (44px down to 20px) at which the ingredients and steps fit. If they still don't fit at 20px, the steps are truncated with an ellipsis and a warning is logged.
+- **Notes:** these never shrink the body text. Whole notes are placed, in order, at the bottom of the right column and then the left column, wherever free space remains. A note that fits nowhere is skipped and a warning is logged.
+- **Missing glyphs:** characters the font lacks (such as `⅓` in some fonts) fall back to plain text like `1/3`, or `?`.
+
+To use another font, mount it into the container (readable by UID 65532):
+
+```sh
+podman run --rm -v ./MyFont-Regular.ttf:/fonts/regular.ttf:ro -v ./MyFont-Bold.ttf:/fonts/bold.ttf:ro \
+  ghcr.io/abyrne55/static-mealie:main --font-regular /fonts/regular.ttf --font-bold /fonts/bold.ttf ...
+```
+
+An unreadable or unparseable font file is a startup error rather than a silent fallback. Only single-font TTF/OTF files are supported: `.ttc` collections must be unpacked first, and some system fonts (such as macOS's Helvetica Neue) use a legacy character map that needs rewriting, for example with `fontTools`.
 
 ### Container Volume Permissions
 
