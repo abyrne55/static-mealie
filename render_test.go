@@ -175,7 +175,9 @@ func TestBuildPNG(t *testing.T) {
 func TestQRInHeader(t *testing.T) {
 	f := testFonts(t)
 	dark := func(url string) int {
-		img, _, err := renderRecipe(sampleView(2, 1), f, url)
+		rv := sampleView(2, 1)
+		rv.RecipeYield = "" // keep yield text out of the QR region
+		img, _, err := renderRecipe(rv, f, url)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -210,5 +212,14 @@ func TestQRDecodes(t *testing.T) {
 	}
 	if res.Text != url {
 		t.Fatalf("decoded %q, want %q", res.Text, url)
+	}
+}
+
+func TestYieldText(t *testing.T) {
+	r := &renderer{fonts: testFonts(t)}
+	for in, want := range map[string]string{"4": "yields 4 servings", "30 cookies": "yields 30 cookies", "": ""} {
+		if got := r.prepare(RecipeView{RecipeYield: in}).yields; got != want {
+			t.Errorf("yield %q: got %q, want %q", in, got, want)
+		}
 	}
 }

@@ -232,6 +232,7 @@ Each recipe also gets a `recipe.json` for consumers that want structured data wi
 Each recipe also gets a 1872x1404, 4-bit greyscale `recipe.png` sized for a TRMNL X, rendered in pure Go (no cgo) with bundled [Liberation Sans](fonts/LICENSE).
 
 - **Layout:** the title sits top-left. Ingredients fill the left column, and steps fill the middle column, then the right. Each instruction section gets a black bar.
+- **Yield:** "yields 30 cookies" is right-aligned in the top-right corner (a bare number like `4` becomes "yields 4 servings"). It moves left of the QR code when there is one.
 - **QR code:** if `--out-base-url` is an absolute URL (like `https://example.com`), a QR code linking to the recipe's page is drawn in the top-right corner. Otherwise the corner stays empty.
 - **Text size:** the body text is the largest size (44px down to 20px) at which the ingredients and steps fit. If they still don't fit at 20px, the steps are truncated with an ellipsis and a warning is logged.
 - **Notes:** these never shrink the body text. Whole notes are placed, in order, at the bottom of the right column and then the left column, wherever free space remains. A note that fits nowhere is skipped and a warning is logged.

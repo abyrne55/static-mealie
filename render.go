@@ -435,7 +435,7 @@ type noteItem struct{ title, body string }
 
 // content is the sanitised, structured form of a recipe.
 type content struct {
-	title           string
+	title, yields   string
 	ingredients     []item
 	steps           []item
 	notes           []noteItem
@@ -446,6 +446,13 @@ func (r *renderer) prepare(rv RecipeView) content {
 	cleanB := func(s string) string { return sanitize(r.fonts.bold, s) }
 	var c content
 	c.title = cleanB(plain(rv.Name))
+	if y := strings.TrimSpace(plain(rv.RecipeYield)); y != "" {
+		// A bare number ("4") reads better as "4 servings".
+		if strings.Trim(y, "0123456789.-–/ ") == "" {
+			y += " servings"
+		}
+		c.yields = clean("yields " + y)
+	}
 	for _, ing := range rv.Ingredients {
 		ing := ing
 		if ing.IsHeading {
@@ -707,16 +714,23 @@ func renderRecipe(rv RecipeView, fonts *FontSet, recipeURL string) (*image.Gray,
 	cv := &canvas{img: img, r: r}
 	cv.rect(0, 0, pngWidth, pngHeight, greyWhite)
 
-	// Header: optional QR code in the top-right corner; the title shrinks to
-	// avoid it.
-	avail := pngWidth - 2*pngMargin
+	// Header: optional QR code in the top-right corner, with the yield
+	// right-aligned to its left; the title shrinks to avoid both.
+	right := pngWidth - pngMargin
 	if recipeURL != "" {
 		qrW, err := cv.drawQR(recipeURL)
 		if err != nil {
 			slog.Warn("could not draw QR code", "slug", rv.Slug, "error", err)
 		} else {
-			avail -= qrW + pngGutter
+			right -= qrW + pngGutter/2
 		}
+	}
+	avail := right - pngMargin
+	if c.yields != "" {
+		const yieldSize = 27
+		w := r.width(r.f(false, yieldSize), c.yields)
+		cv.text(c.yields, right-w, 74, false, yieldSize, greyBlack)
+		avail -= w + pngGutter
 	}
 	titleSize := 62
 	for titleSize > 24 && r.width(r.f(true, titleSize), c.title) > avail {
