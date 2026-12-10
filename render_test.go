@@ -215,6 +215,66 @@ func TestQRDecodes(t *testing.T) {
 	}
 }
 
+// TestQRDecodesAtEachScale checks that codes decode and land in the intended
+// size range for each layout: whole-pixel scale (v1, v4, v5) and the uneven
+// module widths used for v2 and v3.
+func TestQRDecodesAtEachScale(t *testing.T) {
+	f := testFonts(t)
+	pad := func(n int) string { // URL of exactly n bytes
+		u := "https://x.test/"
+		return u + strings.Repeat("a", n-len(u))
+	}
+	for _, tc := range []struct {
+		name string
+		url  string
+		lo   int
+		hi   int
+	}{
+		{"v1 63px", pad(15), 63, 63},
+		{"v2 uneven 70px", pad(30), 70, 70},
+		{"brownies v3 uneven 70px", "https://recipes.abyrne.me/vegan-brownies/", 70, 70},
+		{"v3 uneven 70px", pad(53), 70, 70},
+		{"cookies v4 66px", "https://recipes.abyrne.me/vegan-chocolate-chip-cookies/", 66, 66},
+		{"v5 74px", pad(100), 74, 74},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rv := sampleView(4, 2)
+			rv.RecipeYield = ""
+			data, err := renderRecipePNG(rv, f, tc.url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			img, err := png.Decode(bytes.NewReader(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := qr.Decode(img)
+			if err != nil {
+				t.Fatalf("QR did not decode: %v", err)
+			}
+			if res.Text != tc.url {
+				t.Fatalf("decoded %q, want %q", res.Text, tc.url)
+			}
+			// Measure the code's height in the right-hand header column.
+			top, bot := -1, -1
+			for y := 0; y < pngHeaderH-6; y++ {
+				for x := pngWidth - pngMargin - 80; x < pngWidth-pngMargin; x++ {
+					if r, _, _, _ := img.At(x, y).RGBA(); r == 0 {
+						if top < 0 {
+							top = y
+						}
+						bot = y
+						break
+					}
+				}
+			}
+			if h := bot - top + 1; h < tc.lo || h > tc.hi {
+				t.Fatalf("QR height %d, want %d..%d", h, tc.lo, tc.hi)
+			}
+		})
+	}
+}
+
 func TestYieldText(t *testing.T) {
 	r := &renderer{fonts: testFonts(t)}
 	for in, want := range map[string]string{"4": "yields 4 servings", "30 cookies": "yields 30 cookies", "": ""} {
