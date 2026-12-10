@@ -523,7 +523,7 @@ func columns() [3]column {
 
 // layoutBody flows ingredients and steps at the given size. With truncate,
 // content that overflows is cut with an ellipsis instead of failing.
-func (r *renderer) layoutBody(c content, size int, truncate bool, stepBottom int) (ops []placed, colY [3]int, truncated, ok bool) {
+func (r *renderer) layoutBody(c content, size int, truncate bool) (ops []placed, colY [3]int, truncated, ok bool) {
 	cols := columns()
 	gap := int(float64(size)*0.34 + 0.5)
 	top := pngHeaderH + 18
@@ -575,7 +575,7 @@ func (r *renderer) layoutBody(c content, size int, truncate bool, stepBottom int
 			if pending != "" {
 				extra = bar(pending, w).h + gap
 			}
-			if y+extra+b.h <= stepBottom {
+			if y+extra+b.h <= bottom {
 				if pending != "" {
 					push(bar(pending, w), col, y)
 					y += extra
@@ -597,7 +597,7 @@ func (r *renderer) layoutBody(c content, size int, truncate bool, stepBottom int
 				return nil, colY, false, false
 			}
 			truncated = true
-			avail := stepBottom - y - extra
+			avail := bottom - y - extra
 			if b.trunc != nil && avail >= lineHeight(size) {
 				if pending != "" {
 					push(bar(pending, w), col, y)
@@ -613,30 +613,6 @@ func (r *renderer) layoutBody(c content, size int, truncate bool, stepBottom int
 		}
 	}
 	return ops, colY, truncated, true
-}
-
-// layoutBodyBalanced lays out at size, then shrinks the step columns' bottom
-// limit as far as the steps still fit, so they spread evenly over columns 2
-// and 3 and leave the most room for notes.
-func (r *renderer) layoutBodyBalanced(c content, size int) ([]placed, [3]int, bool, bool) {
-	full := pngHeight - pngMargin
-	ops, colY, tr, ok := r.layoutBody(c, size, false, full)
-	if !ok {
-		return ops, colY, tr, ok
-	}
-	lo, hi := pngHeaderH+18, full
-	for lo < hi {
-		mid := (lo + hi) / 2
-		if _, _, _, ok := r.layoutBody(c, size, false, mid); ok {
-			hi = mid
-		} else {
-			lo = mid + 1
-		}
-	}
-	if o, y, t, ok := r.layoutBody(c, size, false, hi); ok {
-		return o, y, t, ok
-	}
-	return ops, colY, tr, true
 }
 
 // placeNotes puts whole notes, in order, into free space below the last step
@@ -685,7 +661,7 @@ func (r *renderer) placeNotes(c content, size int, colY [3]int, ops []placed) ([
 
 func (r *renderer) layout(c content) (LayoutResult, error) {
 	for size := maxBodySize; size >= minBodySize; size-- {
-		ops, colY, _, ok := r.layoutBodyBalanced(c, size)
+		ops, colY, _, ok := r.layoutBody(c, size, false)
 		if r.err != nil {
 			return LayoutResult{}, r.err
 		}
@@ -696,7 +672,7 @@ func (r *renderer) layout(c content) (LayoutResult, error) {
 		return LayoutResult{Size: size, DroppedNotes: dropped, ops: ops}, r.err
 	}
 	// Nothing fits: truncate at the minimum size.
-	ops, colY, truncated, _ := r.layoutBody(c, minBodySize, true, pngHeight-pngMargin)
+	ops, colY, truncated, _ := r.layoutBody(c, minBodySize, true)
 	ops, dropped := r.placeNotes(c, minBodySize, colY, ops)
 	return LayoutResult{Size: minBodySize, Truncated: truncated, DroppedNotes: dropped, ops: ops}, r.err
 }
