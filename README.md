@@ -16,7 +16,7 @@ This simple Golang tool fetches all recipes (including images and notes) from yo
   - …not a single line of Javascript or CGI/server-side scripts
 - Generated sites are responsive/mobile-friendly, lightweight, and support dark mode
 - Easy to run as a cron job or one-shot quadlet/systemd service
-- Written in pure Golang using only stdlib (no dependencies/mods)
+- Written in pure Go with no cgo, and only two third-party modules (`golang.org/x/image` for fonts and `go-qr` for QR codes), both used for `recipe.png`
 - Containerized atop a [Project Hummingbird](https://hummingbird-project.io/) static base image and rebuilt/pushed to GHCR daily (read: pretty darn secure / unlikely to contain CVEs)
 
 ## Quick Start
