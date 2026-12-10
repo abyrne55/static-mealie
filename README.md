@@ -229,16 +229,22 @@ Each recipe also gets a `recipe.json` for consumers that want structured data wi
 
 ### `recipe.png`
 
-Each recipe also gets a 1872x1404, 4-bit greyscale `recipe.png` sized for a TRMNL X, rendered in pure Go (no cgo) with bundled [Liberation Sans](fonts/LICENSE). Ingredients go in the left column and steps flow through the other two. The body text is shrunk (44px down to 20px) until everything fits. If a recipe still doesn't fit at 20px, the steps are truncated with an ellipsis and a warning is logged. Notes are placed whole in any free space below the steps or ingredients; a note that fits nowhere is skipped and a warning is logged. Characters missing from the font (such as `⅓` in some fonts) fall back to plain text like `1/3`, or `?`.
+Each recipe also gets a 1872x1404, 4-bit greyscale `recipe.png` sized for a TRMNL X, rendered in pure Go (no cgo) with bundled [Liberation Sans](fonts/LICENSE).
+
+- **Layout:** the title sits top-left. Ingredients fill the left column, and steps fill the middle column, then the right. Each instruction section gets a black bar.
+- **QR code:** if `--out-base-url` is an absolute URL (like `https://example.com`), a QR code linking to the recipe's page is drawn in the top-right corner. Otherwise the corner stays empty.
+- **Text size:** the body text is the largest size (44px down to 20px) at which the ingredients and steps fit. If they still don't fit at 20px, the steps are truncated with an ellipsis and a warning is logged.
+- **Notes:** these never shrink the body text. Whole notes are placed, in order, at the bottom of the right column and then the left column, wherever free space remains. A note that fits nowhere is skipped and a warning is logged.
+- **Missing glyphs:** characters the font lacks (such as `⅓` in some fonts) fall back to plain text like `1/3`, or `?`.
 
 To use another font, mount it into the container (readable by UID 65532):
 
 ```sh
 podman run --rm -v ./MyFont-Regular.ttf:/fonts/regular.ttf:ro -v ./MyFont-Bold.ttf:/fonts/bold.ttf:ro \
-  ghcr.io/abyrne55/static-mealie --font-regular /fonts/regular.ttf --font-bold /fonts/bold.ttf ...
+  ghcr.io/abyrne55/static-mealie:main --font-regular /fonts/regular.ttf --font-bold /fonts/bold.ttf ...
 ```
 
-An unreadable or unparseable font file is a startup error rather than a silent fallback.
+An unreadable or unparseable font file is a startup error rather than a silent fallback. Only single-font TTF/OTF files are supported: `.ttc` collections must be unpacked first, and some system fonts (such as macOS's Helvetica Neue) use a legacy character map that needs rewriting, for example with `fontTools`.
 
 ### Container Volume Permissions
 

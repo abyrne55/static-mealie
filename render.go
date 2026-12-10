@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	qr "github.com/piglig/go-qr/v2"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/font/sfnt"
@@ -279,6 +280,31 @@ func (c *canvas) disc(cx, cy, rad int, grey uint8) {
 	}
 }
 
+// drawQR draws a QR code for text in the header's top-right corner, vertically
+// centred above the header rule with a one-module quiet zone, and returns its
+// width including that quiet zone.
+func (c *canvas) drawQR(text string) (int, error) {
+	code, err := qr.Encode(text, qr.WithECC(qr.ECCLow), qr.WithoutECCBoost())
+	if err != nil {
+		return 0, err
+	}
+	n := code.Size()
+	scale := (pngHeaderH - 6) / (n + 2)
+	if scale < 2 {
+		return 0, fmt.Errorf("URL too long for a scannable QR code (%d modules)", n)
+	}
+	x0 := pngWidth - pngMargin - n*scale
+	y0 := (pngHeaderH - 6 - n*scale) / 2
+	for y := 0; y < n; y++ {
+		for x := 0; x < n; x++ {
+			if code.Module(x, y) {
+				c.rect(x0+x*scale, y0+y*scale, x0+(x+1)*scale, y0+(y+1)*scale, greyBlack)
+			}
+		}
+	}
+	return n*scale + scale, nil
+}
+
 func (c *canvas) lines(lines [][]word, x, y, size, lineH int, grey uint8) {
 	baseline := y + int(float64(size)*0.96+0.5)
 	for _, line := range lines {
@@ -409,8 +435,7 @@ type noteItem struct{ title, body string }
 
 // content is the sanitised, structured form of a recipe.
 type content struct {
-	title, servings string
-	times           []string
+	title           string
 	ingredients     []item
 	steps           []item
 	notes           []noteItem
@@ -421,15 +446,6 @@ func (r *renderer) prepare(rv RecipeView) content {
 	cleanB := func(s string) string { return sanitize(r.fonts.bold, s) }
 	var c content
 	c.title = cleanB(plain(rv.Name))
-	if rv.RecipeYield != "" {
-		c.servings = clean("Servings: " + rv.RecipeYield)
-	}
-	for _, t := range []struct{ label, v string }{{"Prep", rv.PrepTime}, {"Cook", rv.CookTime}, {"Total", rv.TotalTime}} {
-		if t.v != "" {
-			c.times = append(c.times, clean(t.label+": "+t.v))
-		}
-	}
-
 	for _, ing := range rv.Ingredients {
 		ing := ing
 		if ing.IsHeading {
@@ -679,7 +695,7 @@ func (r *renderer) layout(c content) (LayoutResult, error) {
 
 // ------------------------------------------------------------------ render
 
-func renderRecipe(rv RecipeView, fonts *FontSet) (*image.Gray, LayoutResult, error) {
+func renderRecipe(rv RecipeView, fonts *FontSet, recipeURL string) (*image.Gray, LayoutResult, error) {
 	r := &renderer{fonts: fonts}
 	c := r.prepare(rv)
 	res, err := r.layout(c)
@@ -691,30 +707,18 @@ func renderRecipe(rv RecipeView, fonts *FontSet) (*image.Gray, LayoutResult, err
 	cv := &canvas{img: img, r: r}
 	cv.rect(0, 0, pngWidth, pngHeight, greyWhite)
 
-	// Header: right-hand block first so the title can be shrunk to avoid it.
-	rightW := 0
-	var right []string
-	if c.servings != "" {
-		right = append(right, c.servings)
-	}
-	if len(c.times) > 0 {
-		right = append(right, strings.Join(c.times, "   "))
-	}
-	const metaSize = 29
-	for _, l := range right {
-		if w := r.width(r.f(false, metaSize), l); w > rightW {
-			rightW = w
+	// Header: optional QR code in the top-right corner; the title shrinks to
+	// avoid it.
+	avail := pngWidth - 2*pngMargin
+	if recipeURL != "" {
+		qrW, err := cv.drawQR(recipeURL)
+		if err != nil {
+			slog.Warn("could not draw QR code", "slug", rv.Slug, "error", err)
+		} else {
+			avail -= qrW + pngGutter
 		}
 	}
-	for i, l := range right {
-		w := r.width(r.f(false, metaSize), l)
-		cv.text(l, pngWidth-pngMargin-w, 34+i*38+metaSize*36/100+4, false, metaSize, greyBlack)
-	}
 	titleSize := 62
-	avail := pngWidth - 2*pngMargin
-	if rightW > 0 {
-		avail -= rightW + pngGutter
-	}
 	for titleSize > 24 && r.width(r.f(true, titleSize), c.title) > avail {
 		titleSize -= 2
 	}
@@ -730,14 +734,15 @@ func renderRecipe(rv RecipeView, fonts *FontSet) (*image.Gray, LayoutResult, err
 	return img, res, nil
 }
 
-// renderRecipePNG renders a recipe as a 1872x1404 4-bit greyscale PNG.
-func renderRecipePNG(rv RecipeView, fonts *FontSet) ([]byte, error) {
-	data, _, err := renderRecipePNGInfo(rv, fonts)
+// renderRecipePNG renders a recipe as a 1872x1404 4-bit greyscale PNG. A QR
+// code for recipeURL is drawn in the header corner when it is non-empty.
+func renderRecipePNG(rv RecipeView, fonts *FontSet, recipeURL string) ([]byte, error) {
+	data, _, err := renderRecipePNGInfo(rv, fonts, recipeURL)
 	return data, err
 }
 
-func renderRecipePNGInfo(rv RecipeView, fonts *FontSet) ([]byte, LayoutResult, error) {
-	img, res, err := renderRecipe(rv, fonts)
+func renderRecipePNGInfo(rv RecipeView, fonts *FontSet, recipeURL string) ([]byte, LayoutResult, error) {
+	img, res, err := renderRecipe(rv, fonts, recipeURL)
 	if err != nil {
 		return nil, res, err
 	}

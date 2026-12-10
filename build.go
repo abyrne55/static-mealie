@@ -482,7 +482,11 @@ func (s *Site) Build(recipes []Recipe, images map[string][]byte) error {
 				}
 				s.Fonts = fonts
 			}
-			data, err := renderRecipePNG(rv, fonts)
+			recipeURL := ""
+			if base := strings.TrimRight(s.SiteURL, "/"); strings.HasPrefix(base, "http://") || strings.HasPrefix(base, "https://") {
+				recipeURL = base + "/" + rv.Slug + "/"
+			}
+			data, err := renderRecipePNG(rv, fonts, recipeURL)
 			if err != nil {
 				slog.Error("failed to render recipe PNG", "slug", rv.Slug, "error", err)
 			} else if err := os.WriteFile(recipePNGPath, data, 0o644); err != nil {

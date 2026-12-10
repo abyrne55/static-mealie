@@ -2,8 +2,11 @@ package main
 
 import (
 	"bytes"
+
 	"fmt"
 	"image/png"
+
+	qr "github.com/piglig/go-qr/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +39,7 @@ func sampleView(steps int, stepLen int) RecipeView {
 }
 
 func TestPNGFormat(t *testing.T) {
-	data, err := renderRecipePNG(sampleView(4, 2), testFonts(t))
+	data, err := renderRecipePNG(sampleView(4, 2), testFonts(t), "https://example.com/test-cookies/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,11 +64,11 @@ func TestPNGFormat(t *testing.T) {
 
 func TestFit(t *testing.T) {
 	f := testFonts(t)
-	_, short, err := renderRecipe(sampleView(3, 1), f)
+	_, short, err := renderRecipe(sampleView(3, 1), f, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, long, err := renderRecipe(sampleView(12, 4), f)
+	_, long, err := renderRecipe(sampleView(12, 4), f, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +81,7 @@ func TestFit(t *testing.T) {
 }
 
 func TestOverflowTruncates(t *testing.T) {
-	_, res, err := renderRecipe(sampleView(60, 8), testFonts(t))
+	_, res, err := renderRecipe(sampleView(60, 8), testFonts(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +93,7 @@ func TestOverflowTruncates(t *testing.T) {
 func TestNoteDropped(t *testing.T) {
 	rv := sampleView(60, 8)
 	rv.Notes = []Note{{Title: "Huge", Text: strings.Repeat("word ", 2000)}}
-	_, res, err := renderRecipe(rv, testFonts(t))
+	_, res, err := renderRecipe(rv, testFonts(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,5 +169,46 @@ func TestBuildPNG(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(path); string(b) != "keep" {
 		t.Fatal(fmt.Sprintf("no-clobber overwrote png: %q", b))
+	}
+}
+
+func TestQRInHeader(t *testing.T) {
+	f := testFonts(t)
+	dark := func(url string) int {
+		img, _, err := renderRecipe(sampleView(2, 1), f, url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for y := 0; y < pngHeaderH-6; y++ {
+			for x := pngWidth - pngMargin - 100; x < pngWidth-pngMargin; x++ {
+				if img.GrayAt(x, y).Y == 0 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if with, without := dark("https://example.com/test-cookies/"), dark(""); without != 0 || with < 500 {
+		t.Fatalf("QR region dark pixels: with=%d without=%d", with, without)
+	}
+}
+
+func TestQRDecodes(t *testing.T) {
+	const url = "https://example.com/static-mealie/test-cookies/"
+	data, err := renderRecipePNG(sampleView(4, 2), testFonts(t), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := qr.Decode(img)
+	if err != nil {
+		t.Fatalf("QR did not decode: %v", err)
+	}
+	if res.Text != url {
+		t.Fatalf("decoded %q, want %q", res.Text, url)
 	}
 }
