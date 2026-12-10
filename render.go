@@ -648,23 +648,36 @@ func (r *renderer) placeNotes(c content, size int, colY [3]int, ops []placed) ([
 	gap := int(float64(size)*0.34 + 0.5)
 	bottom := pngHeight - pngMargin
 	var dropped []string
+	var assigned [3][]block
+	used := colY // y just below the content (and any notes assigned so far)
 	for _, n := range c.notes {
 		done := false
 		for _, col := range []int{2, 0} {
-			// Column 3 is only free below the steps if steps reached it;
-			// otherwise colY holds the column top, which is also free.
-			// Columns 1 and 2 must not be used when step flow is in column 2
-			// only partially, so only 3 then 1 are tried.
 			b := r.noteBlock(n.title, n.body, cols[col].w, noteSize)
-			if colY[col]+b.h <= bottom {
-				ops = append(ops, placed{b.paint, cols[col].x, colY[col]})
-				colY[col] += b.h + gap
+			if used[col]+b.h <= bottom {
+				assigned[col] = append(assigned[col], b)
+				used[col] += b.h + gap
 				done = true
 				break
 			}
 		}
 		if !done {
 			dropped = append(dropped, n.title)
+		}
+	}
+	// Anchor each column's notes to the bottom margin, in reading order.
+	for col, bs := range assigned {
+		total := 0
+		for _, b := range bs {
+			total += b.h
+		}
+		if len(bs) > 1 {
+			total += gap * (len(bs) - 1)
+		}
+		y := bottom - total
+		for _, b := range bs {
+			ops = append(ops, placed{b.paint, cols[col].x, y})
+			y += b.h + gap
 		}
 	}
 	return ops, dropped
@@ -680,35 +693,12 @@ func (r *renderer) layout(c content) (LayoutResult, error) {
 			continue
 		}
 		ops, dropped := r.placeNotes(c, size, colY, ops)
-		if len(dropped) > 0 {
-			// Prefer a smaller size that keeps every note, if one exists.
-			if size > minBodySize {
-				if res, ok := r.tryAllNotes(c, size-1); ok {
-					return res, nil
-				}
-			}
-		}
 		return LayoutResult{Size: size, DroppedNotes: dropped, ops: ops}, r.err
 	}
 	// Nothing fits: truncate at the minimum size.
 	ops, colY, truncated, _ := r.layoutBody(c, minBodySize, true, pngHeight-pngMargin)
 	ops, dropped := r.placeNotes(c, minBodySize, colY, ops)
 	return LayoutResult{Size: minBodySize, Truncated: truncated, DroppedNotes: dropped, ops: ops}, r.err
-}
-
-// tryAllNotes searches downward from size for a layout that fits every note.
-func (r *renderer) tryAllNotes(c content, from int) (LayoutResult, bool) {
-	for size := from; size >= minBodySize; size-- {
-		ops, colY, _, ok := r.layoutBodyBalanced(c, size)
-		if !ok {
-			continue
-		}
-		ops, dropped := r.placeNotes(c, size, colY, ops)
-		if len(dropped) == 0 {
-			return LayoutResult{Size: size, ops: ops}, true
-		}
-	}
-	return LayoutResult{}, false
 }
 
 // ------------------------------------------------------------------ render
