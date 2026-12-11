@@ -26,6 +26,7 @@ type Site struct {
 	CleanSlate bool
 	NoClobber  bool
 	NoPNG      bool
+	Current    string // slug /current/ points to; "" = none
 	Fonts      *FontSet
 }
 
@@ -420,6 +421,10 @@ func (s *Site) Build(recipes []Recipe, images map[string][]byte) error {
 				return fmt.Errorf("write image %s: %w", slug, err)
 			}
 		}
+	}
+
+	if err := s.linkCurrent(); err != nil {
+		return err
 	}
 
 	sitemapPath := filepath.Join(s.OutDir, "sitemap.xml")

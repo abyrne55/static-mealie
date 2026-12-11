@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 //go:embed images/*.webp
@@ -395,6 +396,71 @@ func handleRecipeImage(w http.ResponseWriter, r *http.Request) {
 	w.Write(data)
 }
 
+type mealEntry struct {
+	ID        int         `json:"id"`
+	Date      string      `json:"date"`
+	EndDate   *string     `json:"endDate"`
+	EntryType string      `json:"entryType"`
+	Title     string      `json:"title"`
+	Position  int         `json:"position"`
+	RecipeID  *string     `json:"recipeId"`
+	Recipe    *mealRecipe `json:"recipe"`
+}
+
+type mealRecipe struct {
+	ID   string `json:"id"`
+	Slug string `json:"slug"`
+}
+
+// handleMealPlans serves a synthetic meal plan relative to start_date.
+func handleMealPlans(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	day := time.Now()
+	if d, err := time.Parse("2006-01-02", q.Get("start_date")); err == nil {
+		day = d
+	}
+	date := day.Format("2006-01-02")
+	mk := func(id int, typ, slug string, pos int) mealEntry {
+		e := mealEntry{ID: id, Date: date, EntryType: typ, Position: pos}
+		if slug != "" {
+			e.RecipeID = &slug
+			e.Recipe = &mealRecipe{ID: slug, Slug: slug}
+		} else {
+			e.Title = "Leftovers"
+		}
+		return e
+	}
+	items := []mealEntry{
+		mk(1, "lunch", "greek-salad", 0),
+		mk(2, "dinner", "classic-spaghetti-bolognese", 0),
+		mk(3, "snack", "", 0),
+	}
+	if q.Get("include_week_entries") == "true" {
+		end := day.AddDate(0, 0, 6).Format("2006-01-02")
+		w := mk(4, "dinner", "banana-bread", 0)
+		w.EndDate = &end
+		items = append(items, w)
+	}
+
+	page, pp := 1, 50
+	if p, err := strconv.Atoi(q.Get("page")); err == nil && p > 0 {
+		page = p
+	}
+	if p, err := strconv.Atoi(q.Get("perPage")); err == nil && p > 0 {
+		pp = p
+	}
+	total := len(items)
+	start := min((page-1)*pp, total)
+	end := min(start+pp, total)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"page": page, "per_page": pp, "total": total,
+		"total_pages": int(math.Ceil(float64(total) / float64(pp))),
+		"items":       items[start:end],
+	})
+}
+
 func main() {
 	port := flag.Int("port", 9925, "port to listen on")
 	flag.Parse()
@@ -414,6 +480,7 @@ func main() {
 	mux.HandleFunc("/api/recipes", recipesHandler)
 	mux.HandleFunc("/api/recipes/", recipesHandler)
 	mux.HandleFunc("/api/media/recipes/", handleRecipeImage)
+	mux.HandleFunc("/api/households/mealplans", handleMealPlans)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		log.Printf("%s %s", r.Method, r.URL)

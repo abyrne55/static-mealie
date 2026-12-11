@@ -14,6 +14,7 @@ This simple Golang tool fetches all recipes (including images and notes) from yo
   - …Markdown and JSON-LD for parsers (e.g., Mealie's import-recipe-from-URL tool), AI agents, and everyone else
   - …not a single line of Javascript or CGI/server-side scripts
 - Generated sites are responsive/mobile-friendly, lightweight, and support dark mode
+- A fixed `/current/` URL that always mirrors today's meal from your Mealie meal plan (see [Current meal](#current-meal-current))
 - Easy to run as a cron job or one-shot quadlet/systemd service
 - Written in pure Go, and only two third-party modules (`golang.org/x/image` for fonts and `go-qr` for QR codes), both used for `recipe.png`
 - Containerized atop a [Project Hummingbird](https://hummingbird-project.io/) static base image and rebuilt/pushed to GHCR daily (read: pretty darn secure / unlikely to contain CVEs)
@@ -137,6 +138,20 @@ static-mealie --mealie-url http://my-mealie-instance \
   --clean-slate
 ```
 
+## Current meal (`/current/`)
+
+After building, static-mealie asks Mealie's meal plan what is on today and creates a relative symlink `current -> {recipe-slug}`, so `https://host/current/`, `/current/recipe.md` and `/current/recipe.png` always show that meal (handy for e-ink displays such as TRMNL that poll a fixed URL).
+
+- **Day entries for today** are chosen by local time: before 11:30 breakfast, lunch, dinner; 11:30–16:30 lunch, dinner, breakfast; from 16:30 dinner, lunch, breakfast. Other types (side, snack, drink, dessert) are used only if nothing else matches. Entries without a recipe are ignored.
+- **No day entries but a weekly meal plan entry** covering today: one is picked pseudo-randomly, seeded by the date, so it varies day to day but doesn't flip between runs.
+- **No plan** (or the meal plan can't be fetched): no link is created and a stale one is removed.
+- The link is only as fresh as the last run, so rebuild often, e.g. a systemd timer with `OnCalendar=*:0/15` or cron `*/15 * * * *`. `--no-clobber` still refreshes the link.
+- "Today" and the time windows use the process's local time. Containers default to UTC, so set `TZ`, e.g. `podman run -e TZ=America/New_York ...`.
+- Your web server must follow symlinks (Apache's default `Options FollowSymLinks`). GitHub Pages can't host symlinks; use `--no-current`.
+- Older Mealie releases without weekly entries only yield day entries.
+- `/current/` is a verbatim copy of the real recipe page and is deliberately **not** listed in `sitemap.xml`. There is no canonical tag, so don't index it.
+- A real recipe with the slug `current` takes precedence and is never replaced.
+
 ## Configuration
 
 | CLI Flag         | Env. Var.         | Description                                                                                                         | Default      |
@@ -149,6 +164,7 @@ static-mealie --mealie-url http://my-mealie-instance \
 | `--clean-slate`  | `SM_CLEAN_SLATE`  | Wipe output directory before building                                                                               | `false`      |
 | `--no-clobber`   | `SM_NO_CLOBBER`   | Skip files that already exist                                                                                       | `false`      |
 | `--no-png`       | `SM_NO_PNG`       | Skip generating `recipe.png`                                                                                        | `false`      |
+| `--no-current`   | `SM_NO_CURRENT`   | Skip the `current` symlink (required for hosts without symlink support, e.g. GitHub Pages)                         | `false`      |
 | `--font-regular` | `SM_FONT_REGULAR` | TTF/OTF file to use instead of the bundled Liberation Sans Regular in `recipe.png` | *(bundled)*  |
 | `--font-bold`    | `SM_FONT_BOLD`    | TTF/OTF file to use instead of the bundled Liberation Sans Bold in `recipe.png`                                     | *(bundled)*  |
 | `-v`             |                   | Verbose logging                                                                                                     | `false`      |
@@ -191,6 +207,7 @@ The mock server accepts any Bearer token and serves 6 sample recipes covering va
 output/
   index.html
   sitemap.xml
+  current -> {recipe-slug}/   (symlink; unless --no-current or no meal plan)
   {recipe-slug}/
     index.html
     recipe.md

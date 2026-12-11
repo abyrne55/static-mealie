@@ -394,3 +394,89 @@ func TestBuildJSONLD(t *testing.T) {
 		}
 	}
 }
+
+func buildWith(t *testing.T, s *Site) {
+	t.Helper()
+	if err := s.Build(testRecipes(), map[string][]byte{}); err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+}
+
+func TestBuildCurrentSymlink(t *testing.T) {
+	out := t.TempDir()
+	link := filepath.Join(out, "current")
+	site := &Site{Title: "T", SiteURL: "https://example.com/", OutDir: out, NoPNG: true, Current: "test-pasta"}
+	buildWith(t, site)
+
+	if got, err := os.Readlink(link); err != nil || got != "test-pasta" {
+		t.Fatalf("Readlink = %q, %v", got, err)
+	}
+	for _, f := range []string{"index.html", "recipe.md"} {
+		if _, err := os.ReadFile(filepath.Join(link, f)); err != nil {
+			t.Errorf("current/%s: %v", f, err)
+		}
+	}
+
+	site.Current = "simple-salad"
+	site.NoClobber = true
+	buildWith(t, site)
+	if got, _ := os.Readlink(link); got != "simple-salad" {
+		t.Errorf("not re-pointed under NoClobber: %q", got)
+	}
+
+	site.Current = "nope"
+	buildWith(t, site)
+	if got, _ := os.Readlink(link); got != "simple-salad" {
+		t.Errorf("unknown slug changed link: %q", got)
+	}
+
+	site.Current = ""
+	buildWith(t, site)
+	if _, err := os.Lstat(link); err == nil {
+		t.Error("stale link not removed")
+	}
+
+	site.Current, site.NoClobber, site.CleanSlate = "test-pasta", false, true
+	buildWith(t, site)
+	if got, _ := os.Readlink(link); got != "test-pasta" {
+		t.Errorf("CleanSlate: %q", got)
+	}
+}
+
+func TestBuildCurrentNoClobberExistingSitemap(t *testing.T) {
+	out := t.TempDir()
+	if err := os.WriteFile(filepath.Join(out, "sitemap.xml"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	buildWith(t, &Site{Title: "T", SiteURL: "https://example.com/", OutDir: out, NoPNG: true, NoClobber: true, Current: "test-pasta"})
+	if got, _ := os.Readlink(filepath.Join(out, "current")); got != "test-pasta" {
+		t.Errorf("link = %q", got)
+	}
+}
+
+func TestBuildCurrentRealDirUntouched(t *testing.T) {
+	out := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(out, "current"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	buildWith(t, &Site{Title: "T", SiteURL: "https://example.com/", OutDir: out, NoPNG: true, Current: "test-pasta"})
+	fi, err := os.Lstat(filepath.Join(out, "current"))
+	if err != nil || !fi.IsDir() {
+		t.Errorf("real dir replaced: %v", err)
+	}
+}
+
+func TestSitemapExcludesCurrent(t *testing.T) {
+	out := t.TempDir()
+	buildWith(t, &Site{Title: "T", SiteURL: "https://example.com/", OutDir: out, NoPNG: true, Current: "test-pasta"})
+	data, err := os.ReadFile(filepath.Join(out, "sitemap.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "/current") {
+		t.Error("sitemap mentions /current")
+	}
+	if n := strings.Count(string(data), "/test-pasta/"); n != 1 {
+		t.Errorf("test-pasta appears %d times", n)
+	}
+}

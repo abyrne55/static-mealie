@@ -39,6 +39,7 @@ jobs:
             --out-dir demo-output \
             --out-base-url "$PAGES_URL" \
             --out-title "Recipes (Demo)" \
+            --no-current \
             -v
           kill %1
       - uses: actions/upload-pages-artifact@v3
