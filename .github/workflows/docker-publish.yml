@@ -93,7 +93,9 @@ jobs:
           jq . <<<"$targets"
 
   build:
-    name: build (${{ matrix.target.name }})
+    # Fixed name so the check can be marked Required in branch protection.
+    # Matrix values in the name would add a per-PR suffix like "(pr-N)".
+    name: build
     needs: resolve
     runs-on: ubuntu-24.04
     permissions:
