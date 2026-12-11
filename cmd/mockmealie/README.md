@@ -22,6 +22,7 @@ static-mealie --mealie-url http://localhost:9925 --mealie-token mock --out-dir o
 | `GET /api/recipes?page=N&perPage=N`                | Paginated recipe list |
 | `GET /api/recipes/{slug}`                          | Full recipe JSON      |
 | `GET /api/media/recipes/{id}/images/original.webp` | Recipe image          |
+| `GET /api/households/mealplans?start_date=D&include_week_entries=true` | Synthetic meal plan for `start_date`: lunch (greek-salad), dinner (classic-spaghetti-bolognese), a recipe-less snack, and a weekly banana-bread entry when `include_week_entries=true` |
 
 Accepts any Bearer token. All requests are logged to stderr.
 

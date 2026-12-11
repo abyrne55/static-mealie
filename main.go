@@ -7,6 +7,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
+	_ "time/tzdata"
 )
 
 func main() {
@@ -19,6 +21,7 @@ func main() {
 		cleanSlateFlag = flag.Bool("clean-slate", false, "Wipe output directory before building (env: SM_CLEAN_SLATE)")
 		noClobberFlag  = flag.Bool("no-clobber", false, "Skip files that already exist (env: SM_NO_CLOBBER)")
 		noPNGFlag      = flag.Bool("no-png", false, "Skip recipe.png output (env: SM_NO_PNG)")
+		noCurrentFlag  = flag.Bool("no-current", false, "Skip the /current/ symlink to today's meal (env: SM_NO_CURRENT)")
 		fontRegFlag    = flag.String("font-regular", "", "TTF/OTF file to use instead of bundled Liberation Sans Regular for recipe.png (env: SM_FONT_REGULAR)")
 		fontBoldFlag   = flag.String("font-bold", "", "TTF/OTF file to use instead of bundled Liberation Sans Bold for recipe.png (env: SM_FONT_BOLD)")
 		verbose        = flag.Bool("v", false, "Verbose logging")
@@ -110,6 +113,17 @@ func main() {
 			noPNG = b
 		}
 	}
+	noCurrent := *noCurrentFlag
+	if !isFlagSet("no-current") {
+		if v := os.Getenv("SM_NO_CURRENT"); v != "" {
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error: invalid SM_NO_CURRENT value %q\n", v)
+				os.Exit(1)
+			}
+			noCurrent = b
+		}
+	}
 	fontReg, fontBold := *fontRegFlag, *fontBoldFlag
 	if !isFlagSet("font-regular") {
 		if v := os.Getenv("SM_FONT_REGULAR"); v != "" {
@@ -193,6 +207,22 @@ func main() {
 		NoClobber:  noClobber,
 		NoPNG:      noPNG,
 		Fonts:      fonts,
+	}
+
+	if !noCurrent {
+		built := make(map[string]bool, len(recipes))
+		for _, r := range recipes {
+			built[r.Slug] = true
+		}
+		now := time.Now()
+		entries, err := client.GetMealPlan(now)
+		if err != nil {
+			slog.Warn("failed to fetch meal plan", "error", err)
+		} else {
+			slog.Debug("fetched meal plan", "entries", len(entries), "now", now)
+			site.Current = pickCurrent(entries, now, built)
+			slog.Info("current meal", "slug", site.Current)
+		}
 	}
 
 	slog.Info("building site", "out", outDir)

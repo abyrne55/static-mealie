@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const perPage = 50
@@ -326,4 +328,79 @@ func (c *Client) getRecipesPage(page int) (*PaginatedResponse, error) {
 	}
 
 	return &paginatedResp, nil
+}
+
+type MealPlanEntry struct {
+	ID        int         `json:"id"`
+	Date      string      `json:"date"`
+	EndDate   *string     `json:"endDate"`
+	EntryType string      `json:"entryType"`
+	Position  int         `json:"position"`
+	RecipeID  *string     `json:"recipeId"`
+	Recipe    *MealRecipe `json:"recipe"`
+}
+
+type MealRecipe struct {
+	ID   string `json:"id"`
+	Slug string `json:"slug"`
+}
+
+type MealPlanPage struct {
+	Page       int             `json:"page"`
+	PerPage    int             `json:"per_page"`
+	Total      int             `json:"total"`
+	TotalPages int             `json:"total_pages"`
+	Items      []MealPlanEntry `json:"items"`
+}
+
+// GetMealPlan returns the day entries for the given day plus any weekly
+// entries overlapping it.
+func (c *Client) GetMealPlan(day time.Time) ([]MealPlanEntry, error) {
+	var all []MealPlanEntry
+	for page := 1; ; page++ {
+		resp, err := c.getMealPlanPage(day, page)
+		if err != nil {
+			return nil, fmt.Errorf("fetch meal plan page %d: %w", page, err)
+		}
+		all = append(all, resp.Items...)
+		if page >= resp.TotalPages || len(resp.Items) == 0 {
+			break
+		}
+	}
+	return all, nil
+}
+
+func (c *Client) getMealPlanPage(day time.Time, page int) (*MealPlanPage, error) {
+	d := day.Format("2006-01-02")
+	q := url.Values{}
+	q.Set("start_date", d)
+	q.Set("end_date", d)
+	q.Set("include_week_entries", "true")
+	q.Set("page", fmt.Sprint(page))
+	q.Set("perPage", "100")
+	u := c.BaseURL + "/api/households/mealplans?" + q.Encode()
+
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+c.APIToken)
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
+	}
+
+	var out MealPlanPage
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, fmt.Errorf("decode response: %w", err)
+	}
+	return &out, nil
 }

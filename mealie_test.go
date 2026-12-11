@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestGetAllRecipesPagination(t *testing.T) {
@@ -237,5 +238,41 @@ func TestRenderInlineMarkdown(t *testing.T) {
 				t.Errorf("renderInlineMarkdown(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestGetMealPlan(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			t.Errorf("missing auth header")
+		}
+		q := r.URL.Query()
+		if q.Get("start_date") != "2026-12-11" || q.Get("end_date") != "2026-12-11" || q.Get("include_week_entries") != "true" {
+			t.Errorf("bad query: %v", q)
+		}
+		if q.Get("page") == "2" {
+			_, _ = w.Write([]byte(`{"page":2,"total_pages":2,"items":[{"id":2,"date":"2026-12-11","endDate":null,"entryType":"lunch","recipe":null}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"page":1,"total_pages":2,"items":[{"id":1,"date":"2026-12-06","endDate":"2026-12-12","entryType":"dinner","recipe":{"id":"r","slug":"s"}}]}`))
+	}))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL, "tok").GetMealPlan(time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].EndDate == nil || got[0].Recipe.Slug != "s" || got[1].EndDate != nil || got[1].Recipe != nil {
+		t.Errorf("unexpected entries: %+v", got)
+	}
+}
+
+func TestGetMealPlanError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "nope", http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	if _, err := NewClient(srv.URL, "t").GetMealPlan(time.Now()); err == nil {
+		t.Error("expected error")
 	}
 }
