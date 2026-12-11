@@ -466,10 +466,10 @@ type noteItem struct{ title, body string }
 
 // content is the sanitised, structured form of a recipe.
 type content struct {
-	title, yields   string
-	ingredients     []item
-	steps           []item
-	notes           []noteItem
+	title, yields string
+	ingredients   []item
+	steps         []item
+	notes         []noteItem
 }
 
 func (r *renderer) prepare(rv RecipeView) content {

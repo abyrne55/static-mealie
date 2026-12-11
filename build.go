@@ -41,22 +41,22 @@ func (s *Site) skipIfExists(path string) bool {
 }
 
 type RecipeView struct {
-	Name          string
-	Slug          string
-	Description   string
-	RecipeYield   string
-	PrepTime      string
-	CookTime      string
-	TotalTime     string
-	DateISO            string
-	DateFormatted      string
-	UpdatedISO         string
-	UpdatedFormatted   string
-	HasImage      bool
-	Ingredients   []RenderedIngredient
-	Instructions  []RecipeInstruction
-	Notes         []Note
-	OrgURL        string
+	Name             string
+	Slug             string
+	Description      string
+	RecipeYield      string
+	PrepTime         string
+	CookTime         string
+	TotalTime        string
+	DateISO          string
+	DateFormatted    string
+	UpdatedISO       string
+	UpdatedFormatted string
+	HasImage         bool
+	Ingredients      []RenderedIngredient
+	Instructions     []RecipeInstruction
+	Notes            []Note
+	OrgURL           string
 }
 
 type IndexData struct {
