@@ -14,6 +14,7 @@ This simple Golang tool fetches all recipes (including images and notes) from yo
   - …Markdown and JSON-LD for parsers (e.g., Mealie's import-recipe-from-URL tool), AI agents, and everyone else
   - …not a single line of Javascript or CGI/server-side scripts
 - Generated sites are responsive/mobile-friendly, lightweight, and support dark mode
+- A read-only copy of your Mealie shopping list at `/shopping-list/` (see [Shopping list](#shopping-list-shopping-list))
 - A fixed `/current/` URL that always mirrors today's meal from your Mealie meal plan (see [Current meal](#current-meal-current))
 - Easy to run as a cron job or one-shot quadlet/systemd service
 - Written in pure Go, and only two third-party modules (`golang.org/x/image` for fonts and `go-qr` for QR codes), both used for `recipe.png`
@@ -138,6 +139,14 @@ static-mealie --mealie-url http://my-mealie-instance \
   --clean-slate
 ```
 
+## Shopping list (`/shopping-list/`)
+
+static-mealie fetches the first shopping list in Mealie's default order and writes `shopping-list/index.html` plus `shopping-list/list.png` (1872x1404, 4-bit greyscale, like `recipe.png`; shares the font flags). Only unchecked items are shown. Unlabeled items come first, then one group per label in the list's label order (labels missing from it follow by name). Recipes added to the list are shown too, linked when they exist on the site.
+
+- The page is always written; with no list or nothing unchecked it says "Nothing to buy". If fetching the list fails, the existing page is left alone.
+- It is deliberately **not** listed in `sitemap.xml`. A real recipe with the slug `shopping-list` takes precedence.
+- `--no-png` skips `list.png`; `--no-shopping-list` skips both files.
+
 ## Current meal (`/current/`)
 
 After building, static-mealie asks Mealie's meal plan what is on today and creates a relative symlink `current -> {recipe-slug}`, so `https://host/current/`, `/current/recipe.md` and `/current/recipe.png` always show that meal (handy for e-ink displays such as TRMNL that poll a fixed URL).
@@ -164,6 +173,7 @@ After building, static-mealie asks Mealie's meal plan what is on today and creat
 | `--clean-slate`  | `SM_CLEAN_SLATE`  | Wipe output directory before building                                                                               | `false`      |
 | `--no-clobber`   | `SM_NO_CLOBBER`   | Skip files that already exist                                                                                       | `false`      |
 | `--no-png`       | `SM_NO_PNG`       | Skip generating `recipe.png`                                                                                        | `false`      |
+| `--no-shopping-list` | `SM_NO_SHOPPING_LIST` | Skip `/shopping-list/` (page and `list.png`) | `false` |
 | `--no-current`   | `SM_NO_CURRENT`   | Skip the `current` symlink (required for hosts without symlink support, e.g. GitHub Pages)                         | `false`      |
 | `--font-regular` | `SM_FONT_REGULAR` | TTF/OTF file to use instead of the bundled Liberation Sans Regular in `recipe.png` | *(bundled)*  |
 | `--font-bold`    | `SM_FONT_BOLD`    | TTF/OTF file to use instead of the bundled Liberation Sans Bold in `recipe.png`                                     | *(bundled)*  |
@@ -207,6 +217,7 @@ The mock server accepts any Bearer token and serves 6 sample recipes covering va
 output/
   index.html
   sitemap.xml
+  shopping-list/index.html, list.png   (unless --no-shopping-list)
   current -> {recipe-slug}/   (symlink; unless --no-current or no meal plan)
   {recipe-slug}/
     index.html
