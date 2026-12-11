@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -26,6 +27,32 @@ type ShoppingListView struct {
 	Name    string
 	Groups  []ItemGroup
 	Recipes []ShoppingRecipe
+}
+
+var (
+	reScriptFraction = regexp.MustCompile(`([⁰¹²³⁴⁵⁶⁷⁸⁹]+)[/⁄]([₀₁₂₃₄₅₆₇₈₉]+)`)
+	scriptDigits     = strings.NewReplacer(
+		"⁰", "0", "¹", "1", "²", "2", "³", "3", "⁴", "4", "⁵", "5", "⁶", "6", "⁷", "7", "⁸", "8", "⁹", "9",
+		"₀", "0", "₁", "1", "₂", "2", "₃", "3", "₄", "4", "₅", "5", "₆", "6", "₇", "7", "₈", "8", "₉", "9",
+	)
+	unicodeFractions = map[string]string{
+		"1/2": "½", "1/3": "⅓", "2/3": "⅔", "1/4": "¼", "3/4": "¾",
+		"1/5": "⅕", "2/5": "⅖", "3/5": "⅗", "4/5": "⅘", "1/6": "⅙", "5/6": "⅚",
+		"1/7": "⅐", "1/8": "⅛", "3/8": "⅜", "5/8": "⅝", "7/8": "⅞", "1/9": "⅑", "1/10": "⅒",
+	}
+)
+
+// normalizeFractions rewrites Mealie's superscript/subscript fractions such as
+// "¹/₂" as single-character fractions ("½"), or plain "3/16" when Unicode has
+// no single character for them.
+func normalizeFractions(s string) string {
+	return reScriptFraction.ReplaceAllStringFunc(s, func(m string) string {
+		plain := scriptDigits.Replace(strings.ReplaceAll(m, "⁄", "/"))
+		if f, ok := unicodeFractions[plain]; ok {
+			return f
+		}
+		return plain
+	})
 }
 
 // ItemCount is the total number of unchecked items.
@@ -70,6 +97,7 @@ func shoppingListToView(sl *ShoppingList, built map[string]bool) ShoppingListVie
 		if text == "" {
 			text = strings.TrimSpace(it.Note)
 		}
+		text = normalizeFractions(text)
 		if text == "" {
 			continue
 		}

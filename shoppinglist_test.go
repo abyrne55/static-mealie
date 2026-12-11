@@ -122,3 +122,18 @@ func TestRenderShoppingListPNG(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNormalizeFractions(t *testing.T) {
+	for in, want := range map[string]string{
+		"3 ¹/₂ litres": "3 ½ litres",
+		"¹/₂ pack":     "½ pack",
+		"³/₄ cup":      "¾ cup",
+		"³/₁₆ inch":    "3/16 inch",
+		"¹⁄₃ cup":      "⅓ cup",
+		"1/2 plain":    "1/2 plain",
+	} {
+		if got := normalizeFractions(in); got != want {
+			t.Errorf("normalizeFractions(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
