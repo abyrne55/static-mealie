@@ -92,10 +92,7 @@ jobs:
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           jq . <<<"$targets"
 
-  build:
-    # Fixed name so the check can be marked Required in branch protection.
-    # Matrix values in the name would add a per-PR suffix like "(pr-N)".
-    name: build
+  build-image:
     needs: resolve
     runs-on: ubuntu-24.04
     permissions:
@@ -161,3 +158,16 @@ jobs:
           TAGS: ${{ steps.meta.outputs.tags }}
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
         run: echo "${TAGS}" | xargs -I {} cosign sign -r --yes "{}@${DIGEST}"
+
+  # Stable check name for branch protection. Matrix jobs always get their matrix
+  # values appended to the check name (e.g. "(pr-N)"), so require this job instead.
+  build:
+    needs: [resolve, build-image]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Verify all builds succeeded
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'all(. == "success")' <<<"$RESULTS"
