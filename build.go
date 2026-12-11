@@ -235,32 +235,7 @@ func buildJSONLD(rv RecipeView, siteURL string) (template.HTML, error) {
 	return template.HTML(tag), nil
 }
 
-type RecipeJSONIngredientGroup struct {
-	Heading *string  `json:"heading"`
-	Items   []string `json:"items"`
-}
-
-type RecipeJSONInstructionGroup struct {
-	Heading *string  `json:"heading"`
-	Steps   []string `json:"steps"`
-}
-
-// RecipeJSON is a compact, pre-grouped representation of a recipe for
-// consumers such as TRMNL e-ink displays.
-type RecipeJSON struct {
-	Name              string                       `json:"name"`
-	Description       string                       `json:"description"`
-	Servings          string                       `json:"servings"`
-	PrepTime          string                       `json:"prep_time"`
-	CookTime          string                       `json:"cook_time"`
-	TotalTime         string                       `json:"total_time"`
-	Image             *string                      `json:"image"`
-	URL               string                       `json:"url"`
-	IngredientGroups  []RecipeJSONIngredientGroup  `json:"ingredient_groups"`
-	InstructionGroups []RecipeJSONInstructionGroup `json:"instruction_groups"`
-	Notes             []Note                       `json:"notes"`
-}
-
+// ingredientText returns the display text of an ingredient line.
 func ingredientText(ing RenderedIngredient) string {
 	if ing.Display != "" {
 		return ing.Display
@@ -277,62 +252,6 @@ func ingredientText(ing RenderedIngredient) string {
 		s += ", " + ing.NoteStr
 	}
 	return s
-}
-
-func buildRecipeJSON(rv RecipeView, siteURL string) ([]byte, error) {
-	base := strings.TrimRight(siteURL, "/")
-	rj := RecipeJSON{
-		Name:              rv.Name,
-		Description:       rv.Description,
-		Servings:          rv.RecipeYield,
-		PrepTime:          rv.PrepTime,
-		CookTime:          rv.CookTime,
-		TotalTime:         rv.TotalTime,
-		URL:               base + "/" + rv.Slug + "/",
-		IngredientGroups:  []RecipeJSONIngredientGroup{},
-		InstructionGroups: []RecipeJSONInstructionGroup{},
-		Notes:             []Note{},
-	}
-	if rv.HasImage {
-		img := base + "/" + rv.Slug + "/image.webp"
-		rj.Image = &img
-	}
-
-	for _, ing := range rv.Ingredients {
-		if ing.IsHeading || len(rj.IngredientGroups) == 0 {
-			g := RecipeJSONIngredientGroup{Items: []string{}}
-			if ing.IsHeading {
-				h := ing.Heading
-				g.Heading = &h
-			}
-			rj.IngredientGroups = append(rj.IngredientGroups, g)
-		}
-		if t := ingredientText(ing); t != "" {
-			g := &rj.IngredientGroups[len(rj.IngredientGroups)-1]
-			g.Items = append(g.Items, t)
-		}
-	}
-
-	for _, inst := range rv.Instructions {
-		if inst.Title != "" || len(rj.InstructionGroups) == 0 {
-			g := RecipeJSONInstructionGroup{Steps: []string{}}
-			if inst.Title != "" {
-				h := inst.Title
-				g.Heading = &h
-			}
-			rj.InstructionGroups = append(rj.InstructionGroups, g)
-		}
-		text := inst.Text
-		if inst.Summary != "" {
-			text = inst.Summary + ": " + text
-		}
-		g := &rj.InstructionGroups[len(rj.InstructionGroups)-1]
-		g.Steps = append(g.Steps, text)
-	}
-
-	rj.Notes = append(rj.Notes, rv.Notes...)
-
-	return json.MarshalIndent(rj, "", "  ")
 }
 
 func (s *Site) Build(recipes []Recipe, images map[string][]byte) error {
@@ -458,17 +377,6 @@ func (s *Site) Build(recipes []Recipe, images map[string][]byte) error {
 			}
 			if err := mdFile.Close(); err != nil {
 				return fmt.Errorf("close recipe md %s: %w", rv.Slug, err)
-			}
-		}
-
-		recipeJSONPath := filepath.Join(recipeDir, "recipe.json")
-		if !s.skipIfExists(recipeJSONPath) {
-			data, err := buildRecipeJSON(rv, s.SiteURL)
-			if err != nil {
-				return fmt.Errorf("build recipe json %s: %w", rv.Slug, err)
-			}
-			if err := os.WriteFile(recipeJSONPath, append(data, '\n'), 0o644); err != nil {
-				return fmt.Errorf("write recipe json %s: %w", rv.Slug, err)
 			}
 		}
 

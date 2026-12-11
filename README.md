@@ -12,7 +12,6 @@ This simple Golang tool fetches all recipes (including images and notes) from yo
   - …HTML+CSS for your human friends
   - …XML for search engines
   - …Markdown and JSON-LD for parsers (e.g., Mealie's import-recipe-from-URL tool), AI agents, and everyone else
-  - …a compact, pre-grouped `recipe.json` for dashboards and e-ink displays (e.g., a custom [TRMNL](https://trmnl.com) plugin)
   - …not a single line of Javascript or CGI/server-side scripts
 - Generated sites are responsive/mobile-friendly, lightweight, and support dark mode
 - Easy to run as a cron job or one-shot quadlet/systemd service
@@ -195,37 +194,9 @@ output/
   {recipe-slug}/
     index.html
     recipe.md
-    recipe.json
     recipe.png      (unless --no-png)
     image.webp      (if recipe has an image)
 ```
-
-### `recipe.json`
-
-Each recipe also gets a `recipe.json` for consumers that want structured data without parsing HTML or Markdown, such as a TRMNL polling plugin. Ingredients and instructions are pre-grouped by section heading. Text fields (description, steps, notes) are passed through as Mealie's raw Markdown.
-
-```json
-{
-  "name": "Test Pasta",
-  "description": "A simple pasta dish",
-  "servings": "4",
-  "prep_time": "10 minutes",
-  "cook_time": "15 minutes",
-  "total_time": "25 minutes",
-  "image": "https://example.com/test-pasta/image.webp",
-  "url": "https://example.com/test-pasta/",
-  "ingredient_groups": [
-    { "heading": null, "items": ["1 pound pasta"] },
-    { "heading": "For the sauce", "items": ["1/2 cup cream"] }
-  ],
-  "instruction_groups": [
-    { "heading": null, "steps": ["Boil pasta in salted water."] }
-  ],
-  "notes": [{ "title": "Tip", "text": "Use **fresh** pasta." }]
-}
-```
-
-`heading` is `null` for an ungrouped section, `image` is `null` if the recipe has no image, and `url`/`image` are absolute (built from `--out-base-url`).
 
 ### `recipe.png`
 
