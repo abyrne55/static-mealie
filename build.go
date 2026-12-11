@@ -27,7 +27,10 @@ type Site struct {
 	NoClobber  bool
 	NoPNG      bool
 	Current    string // slug /current/ points to; "" = none
-	Fonts      *FontSet
+	// ShoppingList is the list to render; nil renders the empty page.
+	ShoppingList   *ShoppingList
+	NoShoppingList bool
+	Fonts          *FontSet
 }
 
 func (s *Site) skipIfExists(path string) bool {
@@ -280,6 +283,11 @@ func (s *Site) Build(recipes []Recipe, images map[string][]byte) error {
 		return fmt.Errorf("parse recipe template: %w", err)
 	}
 
+	listT, err := template.Must(base.Clone()).ParseFS(sub, "shopping-list.html.tmpl")
+	if err != nil {
+		return fmt.Errorf("parse shopping list template: %w", err)
+	}
+
 	mdT, err := texttemplate.New("recipe.md.tmpl").Funcs(texttemplate.FuncMap{
 		"inc": func(i int) int { return i + 1 },
 	}).ParseFS(sub, "recipe.md.tmpl")
@@ -421,6 +429,14 @@ func (s *Site) Build(recipes []Recipe, images map[string][]byte) error {
 				return fmt.Errorf("write image %s: %w", slug, err)
 			}
 		}
+	}
+
+	built := make(map[string]bool, len(recipes))
+	for _, r := range recipes {
+		built[r.Slug] = true
+	}
+	if err := s.buildShoppingList(listT, built, bp); err != nil {
+		return err
 	}
 
 	if err := s.linkCurrent(); err != nil {

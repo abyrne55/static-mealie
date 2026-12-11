@@ -22,8 +22,9 @@ func main() {
 		noClobberFlag  = flag.Bool("no-clobber", false, "Skip files that already exist (env: SM_NO_CLOBBER)")
 		noPNGFlag      = flag.Bool("no-png", false, "Skip recipe.png output (env: SM_NO_PNG)")
 		noCurrentFlag  = flag.Bool("no-current", false, "Skip the /current/ symlink to today's meal (env: SM_NO_CURRENT)")
-		fontRegFlag    = flag.String("font-regular", "", "TTF/OTF file to use instead of bundled Liberation Sans Regular for recipe.png (env: SM_FONT_REGULAR)")
-		fontBoldFlag   = flag.String("font-bold", "", "TTF/OTF file to use instead of bundled Liberation Sans Bold for recipe.png (env: SM_FONT_BOLD)")
+		noListFlag     = flag.Bool("no-shopping-list", false, "Skip the /shopping-list/ page and list.png (env: SM_NO_SHOPPING_LIST)")
+		fontRegFlag    = flag.String("font-regular", "", "TTF/OTF file to use instead of bundled Liberation Sans Regular for recipe.png and list.png (env: SM_FONT_REGULAR)")
+		fontBoldFlag   = flag.String("font-bold", "", "TTF/OTF file to use instead of bundled Liberation Sans Bold for recipe.png and list.png (env: SM_FONT_BOLD)")
 		verbose        = flag.Bool("v", false, "Verbose logging")
 	)
 	flag.Parse()
@@ -122,6 +123,17 @@ func main() {
 				os.Exit(1)
 			}
 			noCurrent = b
+		}
+	}
+	noList := *noListFlag
+	if !isFlagSet("no-shopping-list") {
+		if v := os.Getenv("SM_NO_SHOPPING_LIST"); v != "" {
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error: invalid SM_NO_SHOPPING_LIST value %q\n", v)
+				os.Exit(1)
+			}
+			noList = b
 		}
 	}
 	fontReg, fontBold := *fontRegFlag, *fontBoldFlag
@@ -223,6 +235,19 @@ func main() {
 			site.Current = pickCurrent(entries, now, built)
 			slog.Info("current meal", "slug", site.Current)
 		}
+	}
+
+	if !noList {
+		sl, err := client.GetShoppingList()
+		if err != nil {
+			// Don't replace a good page with "empty" over a transient error.
+			slog.Warn("failed to fetch shopping list; skipping page", "error", err)
+			site.NoShoppingList = true
+		} else {
+			site.ShoppingList = sl
+		}
+	} else {
+		site.NoShoppingList = true
 	}
 
 	slog.Info("building site", "out", outDir)

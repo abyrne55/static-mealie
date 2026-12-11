@@ -276,3 +276,38 @@ func TestGetMealPlanError(t *testing.T) {
 		t.Error("expected error")
 	}
 }
+
+func TestGetShoppingList(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/households/shopping/lists":
+			_ = json.NewEncoder(w).Encode(map[string]any{"total": 1, "items": []any{map[string]any{"id": "abc", "name": "L"}}})
+		case "/api/households/shopping/lists/abc":
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "abc", "name": "L", "listItems": []any{map[string]any{"display": "milk"}}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	sl, err := NewClient(srv.URL, "t").GetShoppingList()
+	if err != nil || sl == nil || len(sl.ListItems) != 1 || sl.ListItems[0].Display != "milk" {
+		t.Fatalf("got %+v, %v", sl, err)
+	}
+}
+
+func TestGetShoppingListNoneAndError(t *testing.T) {
+	none := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"total":0,"items":[]}`))
+	}))
+	defer none.Close()
+	if sl, err := NewClient(none.URL, "t").GetShoppingList(); sl != nil || err != nil {
+		t.Errorf("none: got %v, %v", sl, err)
+	}
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer bad.Close()
+	if _, err := NewClient(bad.URL, "t").GetShoppingList(); err == nil {
+		t.Error("expected error")
+	}
+}

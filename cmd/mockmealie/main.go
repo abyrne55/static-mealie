@@ -461,6 +461,68 @@ func handleMealPlans(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleShoppingLists serves one mock list: the paginated listing omits
+// listItems, as Mealie does; the detail endpoint includes them.
+func handleShoppingLists(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/households/shopping/lists"), "/")
+	label := func(id, name string) map[string]any {
+		return map[string]any{"id": id, "name": name, "color": "#959595"}
+	}
+	item := func(display string, checked bool, pos int, lbl map[string]any) map[string]any {
+		return map[string]any{"display": display, "note": display, "checked": checked, "position": pos, "label": lbl, "createdAt": "2026-01-01T00:00:00"}
+	}
+	produce, dairy := label("l-produce", "Produce"), label("l-dairy", "Dairy")
+	bakery, meat := label("l-bakery", "Bakery"), label("l-meat", "Meat")
+	pantry := label("l-pantry", "Pantry")
+	refs := []map[string]any{
+		{"recipeId": "greek-salad", "recipeQuantity": 2, "recipe": map[string]any{"id": "greek-salad", "name": "Greek Salad", "slug": "greek-salad"}},
+		{"recipeId": "banana-bread", "recipeQuantity": 1, "recipe": map[string]any{"id": "banana-bread", "name": "Banana Bread", "slug": "banana-bread"}},
+	}
+	summary := map[string]any{"id": "list-1", "name": "Weekly shop", "recipeReferences": refs}
+	if id == "" {
+		json.NewEncoder(w).Encode(map[string]any{"page": 1, "per_page": 1, "total": 1, "total_pages": 1, "items": []any{summary}})
+		return
+	}
+	if id != "list-1" {
+		http.NotFound(w, r)
+		return
+	}
+	detail := map[string]any{"id": "list-1", "name": "Weekly shop", "recipeReferences": refs,
+		"labelSettings": []any{
+			map[string]any{"labelId": "l-dairy", "position": 0, "label": dairy},
+			map[string]any{"labelId": "l-produce", "position": 1, "label": produce},
+			map[string]any{"labelId": "l-meat", "position": 2, "label": meat},
+			map[string]any{"labelId": "l-bakery", "position": 3, "label": bakery},
+			// pantry is deliberately absent: unknown labels sort last
+		},
+		"listItems": []any{
+			item("paper towels", false, 0, nil),
+			item("3 \u00b9/\u2082 litres milk", false, 1, dairy),
+			item("2 cucumbers", false, 2, produce),
+			item("4 tomatoes", false, 3, produce),
+			item("old bread", true, 4, nil),
+			item("eggs", true, 5, dairy),
+			item("dish soap", false, 6, nil),
+			item("batteries (AA)", false, 7, nil),
+			item("1 \u00bd cups heavy cream", false, 8, dairy),
+			item("unsalted butter", false, 9, dairy),
+			item("feta cheese", false, 10, dairy),
+			item("2 red onions", false, 11, produce),
+			item("fresh basil", false, 12, produce),
+			item("lemons", false, 13, produce),
+			item("1 lb chicken thighs", false, 14, meat),
+			item("500 g minced beef", false, 15, meat),
+			item("sourdough loaf", false, 16, bakery),
+			item("ripe bananas", false, 17, bakery),
+			item("spaghetti", false, 18, pantry),
+			item("olive oil", false, 19, pantry),
+			item("1 tsp ground cumin", false, 20, pantry),
+			item("chocolate chips", true, 21, pantry),
+		}}
+	json.NewEncoder(w).Encode(detail)
+}
+
 func main() {
 	port := flag.Int("port", 9925, "port to listen on")
 	flag.Parse()
@@ -481,6 +543,8 @@ func main() {
 	mux.HandleFunc("/api/recipes/", recipesHandler)
 	mux.HandleFunc("/api/media/recipes/", handleRecipeImage)
 	mux.HandleFunc("/api/households/mealplans", handleMealPlans)
+	mux.HandleFunc("/api/households/shopping/lists", handleShoppingLists)
+	mux.HandleFunc("/api/households/shopping/lists/", handleShoppingLists)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		log.Printf("%s %s", r.Method, r.URL)

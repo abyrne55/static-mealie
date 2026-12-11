@@ -1,0 +1,28 @@
+{{define "title"}}{{.List.Name}} &mdash; {{.SiteTitle}}{{end}}
+{{define "content"}}
+  <a href="{{.BasePath}}" class="back-link">&larr; All recipes</a>
+  <article>
+    <h1>{{.List.Name}}</h1>
+
+    {{if not .List.Groups}}
+    <p>Nothing to buy.</p>
+    {{end}}
+    {{range .List.Groups}}
+      {{if .Label}}<h3>{{.Label}}</h3>{{end}}
+      <ul>
+      {{range .Items}}
+        <li><input type="checkbox"> {{.}}</li>
+      {{end}}
+      </ul>
+    {{end}}
+
+    {{if .List.Recipes}}
+    <h2>Recipes</h2>
+    <ul>
+    {{range .List.Recipes}}
+      <li>{{if .Linked}}<a href="{{$.BasePath}}{{.Slug}}/">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if gt .Qty 1.0}} &times;{{.Qty}}{{end}}</li>
+    {{end}}
+    </ul>
+    {{end}}
+  </article>
+{{end}}

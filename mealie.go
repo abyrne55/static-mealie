@@ -404,3 +404,91 @@ func (c *Client) getMealPlanPage(day time.Time, page int) (*MealPlanPage, error)
 	}
 	return &out, nil
 }
+
+// ------------------------------------------------------------- shopping list
+
+type ShoppingLabel struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+type ShoppingListItem struct {
+	Display   string         `json:"display"`
+	Note      string         `json:"note"`
+	Checked   bool           `json:"checked"`
+	Position  int            `json:"position"`
+	Label     *ShoppingLabel `json:"label"`
+	CreatedAt string         `json:"createdAt"`
+}
+
+type LabelSetting struct {
+	LabelID  string `json:"labelId"`
+	Position int    `json:"position"`
+}
+
+type ShoppingRecipeInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+type ShoppingListRecipeRef struct {
+	RecipeID       string              `json:"recipeId"`
+	RecipeQuantity float64             `json:"recipeQuantity"`
+	Recipe         *ShoppingRecipeInfo `json:"recipe"`
+}
+
+type ShoppingList struct {
+	ID               string                  `json:"id"`
+	Name             string                  `json:"name"`
+	ListItems        []ShoppingListItem      `json:"listItems"`
+	LabelSettings    []LabelSetting          `json:"labelSettings"`
+	RecipeReferences []ShoppingListRecipeRef `json:"recipeReferences"`
+}
+
+type shoppingListsPage struct {
+	Total int            `json:"total"`
+	Items []ShoppingList `json:"items"`
+}
+
+func (c *Client) getJSON(u string, out any) error {
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		return fmt.Errorf("create request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+c.APIToken)
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("request failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
+	}
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("decode response: %w", err)
+	}
+	return nil
+}
+
+// GetShoppingList returns the first shopping list in Mealie's default order,
+// with its items, or nil when there are no lists.
+func (c *Client) GetShoppingList() (*ShoppingList, error) {
+	var page shoppingListsPage
+	if err := c.getJSON(c.BaseURL+"/api/households/shopping/lists?page=1&perPage=1", &page); err != nil {
+		return nil, fmt.Errorf("fetch shopping lists: %w", err)
+	}
+	if page.Total == 0 || len(page.Items) == 0 {
+		return nil, nil
+	}
+	var sl ShoppingList
+	if err := c.getJSON(c.BaseURL+"/api/households/shopping/lists/"+url.PathEscape(page.Items[0].ID), &sl); err != nil {
+		return nil, fmt.Errorf("fetch shopping list %s: %w", page.Items[0].ID, err)
+	}
+	return &sl, nil
+}
