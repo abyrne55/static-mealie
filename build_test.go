@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,11 +69,9 @@ func TestBuildSiteStructure(t *testing.T) {
 		"sitemap.xml",
 		"test-pasta/index.html",
 		"test-pasta/recipe.md",
-		"test-pasta/recipe.json",
 		"test-pasta/image.webp",
 		"simple-salad/index.html",
 		"simple-salad/recipe.md",
-		"simple-salad/recipe.json",
 	}
 
 	for _, path := range expected {
@@ -295,11 +292,9 @@ func TestBuildNoClobberWritesNewFiles(t *testing.T) {
 		"sitemap.xml",
 		"test-pasta/index.html",
 		"test-pasta/recipe.md",
-		"test-pasta/recipe.json",
 		"test-pasta/image.webp",
 		"simple-salad/index.html",
 		"simple-salad/recipe.md",
-		"simple-salad/recipe.json",
 	}
 	for _, path := range expected {
 		if _, err := os.Stat(filepath.Join(outDir, path)); os.IsNotExist(err) {
@@ -374,110 +369,6 @@ func TestBuildSubpathLinks(t *testing.T) {
 		if !strings.Contains(recipeHTML, check) {
 			t.Errorf("recipe html missing %q", check)
 		}
-	}
-}
-
-func TestBuildRecipeJSON(t *testing.T) {
-	rv := recipeToView(testRecipes()[0], true)
-	rv.Instructions = []RecipeInstruction{
-		{Title: "Prep", Text: "Chop."},
-		{Text: "Mix."},
-		{Title: "Bake", Summary: "Oven", Text: "Bake it."},
-	}
-	data, err := buildRecipeJSON(rv, "https://example.com/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got RecipeJSON
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.Image == nil || *got.Image != "https://example.com/test-pasta/image.webp" {
-		t.Errorf("image = %v", got.Image)
-	}
-	if len(got.IngredientGroups) != 2 || got.IngredientGroups[0].Heading != nil ||
-		got.IngredientGroups[1].Heading == nil || *got.IngredientGroups[1].Heading != "For the sauce" {
-		t.Errorf("ingredient groups = %+v", got.IngredientGroups)
-	}
-	if len(got.InstructionGroups) != 2 || len(got.InstructionGroups[0].Steps) != 2 ||
-		got.InstructionGroups[1].Steps[0] != "Oven: Bake it." {
-		t.Errorf("instruction groups = %+v", got.InstructionGroups)
-	}
-	if len(got.Notes) != 1 {
-		t.Errorf("notes = %+v", got.Notes)
-	}
-
-	// Untitled steps, no image, no notes.
-	rv2 := recipeToView(testRecipes()[1], false)
-	data, err = buildRecipeJSON(rv2, "https://example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var raw map[string]any
-	if err := json.Unmarshal(data, &raw); err != nil {
-		t.Fatal(err)
-	}
-	if img, ok := raw["image"]; !ok || img != nil {
-		t.Errorf("image = %v, want explicit null", img)
-	}
-	if notes, ok := raw["notes"].([]any); !ok || len(notes) != 0 {
-		t.Errorf("notes = %v, want empty array", raw["notes"])
-	}
-	got = RecipeJSON{}
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got.InstructionGroups) != 1 || got.InstructionGroups[0].Heading != nil {
-		t.Errorf("instruction groups = %+v", got.InstructionGroups)
-	}
-}
-
-func TestBuildRecipeJSONLeadingHeading(t *testing.T) {
-	rv := recipeToView(testRecipes()[0], false)
-	rv.Ingredients = []RenderedIngredient{
-		{IsHeading: true, Heading: "Dough", AmountStr: "1 cup", FoodStr: "flour"},
-		{AmountStr: "1 tsp", FoodStr: "salt"},
-		{IsHeading: true, Heading: "Filling", AmountStr: "2", FoodStr: "apples", NoteStr: "sliced"},
-	}
-	data, err := buildRecipeJSON(rv, "https://example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got RecipeJSON
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got.IngredientGroups) != 2 {
-		t.Fatalf("groups = %+v, want 2 (no leading headless group)", got.IngredientGroups)
-	}
-	g0, g1 := got.IngredientGroups[0], got.IngredientGroups[1]
-	if g0.Heading == nil || *g0.Heading != "Dough" || len(g0.Items) != 2 {
-		t.Errorf("group 0 = %+v", g0)
-	}
-	if g1.Heading == nil || *g1.Heading != "Filling" || len(g1.Items) != 1 || g1.Items[0] != "2 apples, sliced" {
-		t.Errorf("group 1 = %+v", g1)
-	}
-}
-
-func TestBuildRecipeJSONFileContent(t *testing.T) {
-	outDir := t.TempDir()
-	site := &Site{Title: "Recipes", SiteURL: "https://example.com", OutDir: outDir}
-	if err := site.Build(testRecipes(), map[string][]byte{"id-1": []byte("x")}); err != nil {
-		t.Fatalf("Build: %v", err)
-	}
-	data, err := os.ReadFile(filepath.Join(outDir, "test-pasta/recipe.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got RecipeJSON
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatalf("recipe.json is not valid JSON: %v", err)
-	}
-	if got.Name != "Test Pasta" || got.URL != "https://example.com/test-pasta/" {
-		t.Errorf("got name=%q url=%q", got.Name, got.URL)
-	}
-	if got.Image == nil || *got.Image != "https://example.com/test-pasta/image.webp" {
-		t.Errorf("image = %v", got.Image)
 	}
 }
 

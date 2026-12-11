@@ -38,25 +38,25 @@ type PaginatedResponse struct {
 }
 
 type Recipe struct {
-	ID                 string              `json:"id"`
-	Name               string              `json:"name"`
-	Slug               string              `json:"slug"`
-	Image              any                 `json:"image"`
-	RecipeServings         float64             `json:"recipeServings"`
-	RecipeYield            string              `json:"recipeYield"`
-	RecipeYieldQuantity    float64             `json:"recipeYieldQuantity"`
-	TotalTime          string              `json:"totalTime"`
-	PrepTime           string              `json:"prepTime"`
-	CookTime           string              `json:"performTime"`
-	Description        string              `json:"description"`
-	DateAdded          string              `json:"dateAdded"`
-	DateUpdated        string              `json:"dateUpdated"`
-	CreatedAt          string              `json:"createdAt"`
-	UpdatedAt          string              `json:"updatedAt"`
-	RecipeIngredient   []Ingredient        `json:"recipeIngredient"`
-	RecipeInstructions []RecipeInstruction  `json:"recipeInstructions"`
-	Notes              []Note              `json:"notes"`
-	OrgURL             string              `json:"orgURL"`
+	ID                  string              `json:"id"`
+	Name                string              `json:"name"`
+	Slug                string              `json:"slug"`
+	Image               any                 `json:"image"`
+	RecipeServings      float64             `json:"recipeServings"`
+	RecipeYield         string              `json:"recipeYield"`
+	RecipeYieldQuantity float64             `json:"recipeYieldQuantity"`
+	TotalTime           string              `json:"totalTime"`
+	PrepTime            string              `json:"prepTime"`
+	CookTime            string              `json:"performTime"`
+	Description         string              `json:"description"`
+	DateAdded           string              `json:"dateAdded"`
+	DateUpdated         string              `json:"dateUpdated"`
+	CreatedAt           string              `json:"createdAt"`
+	UpdatedAt           string              `json:"updatedAt"`
+	RecipeIngredient    []Ingredient        `json:"recipeIngredient"`
+	RecipeInstructions  []RecipeInstruction `json:"recipeInstructions"`
+	Notes               []Note              `json:"notes"`
+	OrgURL              string              `json:"orgURL"`
 }
 
 type Ingredient struct {
