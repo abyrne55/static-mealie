@@ -20,7 +20,7 @@ func main() {
 		siteURLFlag    = flag.String("out-base-url", "/", "Base URL for sitemap/links; output not standards-compliant unless set to an absolute URL like https://example.com (env: SM_OUT_BASE_URL)")
 		cleanSlateFlag = flag.Bool("clean-slate", false, "Wipe output directory before building (env: SM_CLEAN_SLATE)")
 		noClobberFlag  = flag.Bool("no-clobber", false, "Skip files that already exist (env: SM_NO_CLOBBER)")
-		noPNGFlag      = flag.Bool("no-png", false, "Skip recipe.png output (env: SM_NO_PNG)")
+		noPNGFlag      = flag.Bool("no-png", false, "Skip recipe.png and list.png output (env: SM_NO_PNG)")
 		noCurrentFlag  = flag.Bool("no-current", false, "Skip the /current/ symlink to today's meal (env: SM_NO_CURRENT)")
 		noListFlag     = flag.Bool("no-shopping-list", false, "Skip the /shopping-list/ page and list.png (env: SM_NO_SHOPPING_LIST)")
 		fontRegFlag    = flag.String("font-regular", "", "TTF/OTF file to use instead of bundled Liberation Sans Regular for recipe.png and list.png (env: SM_FONT_REGULAR)")

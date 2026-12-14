@@ -172,11 +172,11 @@ After building, static-mealie asks Mealie's meal plan what is on today and creat
 | `--out-base-url` | `SM_OUT_BASE_URL` | Base URL for sitemap/links; output not standards-compliant unless set to an absolute URL like `https://example.com` | `/`          |
 | `--clean-slate`  | `SM_CLEAN_SLATE`  | Wipe output directory before building                                                                               | `false`      |
 | `--no-clobber`   | `SM_NO_CLOBBER`   | Skip files that already exist                                                                                       | `false`      |
-| `--no-png`       | `SM_NO_PNG`       | Skip generating `recipe.png`                                                                                        | `false`      |
+| `--no-png`       | `SM_NO_PNG`       | Skip generating `recipe.png` and `list.png`                                                                                        | `false`      |
 | `--no-shopping-list` | `SM_NO_SHOPPING_LIST` | Skip `/shopping-list/` (page and `list.png`) | `false` |
 | `--no-current`   | `SM_NO_CURRENT`   | Skip the `current` symlink (required for hosts without symlink support, e.g. GitHub Pages)                         | `false`      |
-| `--font-regular` | `SM_FONT_REGULAR` | TTF/OTF file to use instead of the bundled Liberation Sans Regular in `recipe.png` | *(bundled)*  |
-| `--font-bold`    | `SM_FONT_BOLD`    | TTF/OTF file to use instead of the bundled Liberation Sans Bold in `recipe.png`                                     | *(bundled)*  |
+| `--font-regular` | `SM_FONT_REGULAR` | TTF/OTF file to use instead of the bundled Liberation Sans Regular in `recipe.png` and `list.png` | *(bundled)*  |
+| `--font-bold`    | `SM_FONT_BOLD`    | TTF/OTF file to use instead of the bundled Liberation Sans Bold in `recipe.png` and `list.png`                                     | *(bundled)*  |
 | `-v`             |                   | Verbose logging                                                                                                     | `false`      |
 
 CLI flags take precedence over environmental variables. `--clean-slate` and `--no-clobber` are mutually exclusive.
