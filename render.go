@@ -167,6 +167,7 @@ func plain(s string) string {
 type run struct {
 	text string
 	bold bool
+	glue bool // no space before this run; it stays on the previous word's line
 }
 
 type word struct {
@@ -203,12 +204,20 @@ func (r *renderer) wrap(runs []run, size, width int) [][]word {
 		for _, w := range strings.Fields(ru.text) {
 			ww := r.width(face, w)
 			gap := 0
-			if len(line) > 0 {
+			if len(line) > 0 && !ru.glue {
 				gap = space
 			}
 			if len(line) > 0 && x+gap+ww > width {
-				lines = append(lines, line)
-				line, x, gap = nil, 0, 0
+				if !ru.glue {
+					lines = append(lines, line)
+					line, x, gap = nil, 0, 0
+				} else if n := len(line) - 1; n > 0 {
+					// Wrap the previous word too, so the two stay together.
+					prev := line[n]
+					lines = append(lines, line[:n])
+					line = []word{{0, prev.text, prev.bold}}
+					x = r.width(r.f(prev.bold, size), prev.text)
+				}
 			}
 			line = append(line, word{x + gap, w, ru.bold})
 			x += gap + ww
@@ -454,8 +463,8 @@ func stepDecor(r *renderer, number string, size int) func(c *canvas, x, y int) {
 func (r *renderer) noteBlock(title, body string, width, size int) block {
 	lineH := lineHeight(size)
 	const pad = 12
-	head := r.wrap([]run{{title, true}}, size, width-2*pad)
-	text := r.wrap([]run{{body, false}}, size, width-2*pad)
+	head := r.wrap([]run{{text: title, bold: true}}, size, width-2*pad)
+	text := r.wrap([]run{{text: body}}, size, width-2*pad)
 	h := (len(head)+len(text))*lineH + 2*pad
 	return block{h: h, paint: func(c *canvas, x, y int) {
 		c.outline(x, y, x+width, y+h, 3, greyMid)
@@ -491,7 +500,7 @@ func (r *renderer) prepare(rv RecipeView) content {
 		if ing.IsHeading {
 			h := cleanB(strings.ToUpper(plain(ing.Heading)))
 			c.ingredients = append(c.ingredients, item{build: func(r *renderer, w, size int) block {
-				lines := r.wrap([]run{{h, true}}, size, w)
+				lines := r.wrap([]run{{text: h, bold: true}}, size, w)
 				lineH := lineHeight(size)
 				pad := int(float64(size) * 0.3)
 				height := pad + len(lines)*lineH + 4
@@ -505,20 +514,20 @@ func (r *renderer) prepare(rv RecipeView) content {
 		}
 		var runs []run
 		if ing.Display != "" && ing.AmountStr == "" && ing.FoodStr == "" {
-			runs = []run{{clean(plain(ingredientText(ing))), false}}
+			runs = []run{{text: clean(plain(ingredientText(ing)))}}
 		} else {
 			if ing.AmountStr != "" {
-				runs = append(runs, run{cleanB(plain(ing.AmountStr)), true})
+				runs = append(runs, run{text: clean(plain(ing.AmountStr))})
 			}
-			rest := plain(ing.FoodStr)
-			if ing.NoteStr != "" {
-				if rest != "" {
-					rest += ", "
+			food, note := plain(ing.FoodStr), plain(ing.NoteStr)
+			if food != "" {
+				runs = append(runs, run{text: cleanB(food), bold: true})
+				if note != "" {
+					runs = append(runs, run{text: ",", glue: true})
 				}
-				rest += plain(ing.NoteStr)
 			}
-			if rest != "" {
-				runs = append(runs, run{clean(rest), false})
+			if note != "" {
+				runs = append(runs, run{text: clean(note)})
 			}
 		}
 		if len(runs) == 0 {
@@ -552,7 +561,7 @@ func (r *renderer) prepare(rv RecipeView) content {
 		n++
 		num := fmt.Sprint(n)
 		c.steps = append(c.steps, item{build: func(r *renderer, w, size int) block {
-			return r.paragraph([]run{{text, false}}, w, size, int(float64(size)*1.8+0.5), int(float64(size)*1.3+0.5), stepDecor(r, num, size))
+			return r.paragraph([]run{{text: text}}, w, size, int(float64(size)*1.8+0.5), int(float64(size)*1.3+0.5), stepDecor(r, num, size))
 		}})
 	}
 	for _, nt := range rv.Notes {

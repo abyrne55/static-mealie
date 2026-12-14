@@ -69,7 +69,7 @@ func (r *renderer) layoutList(lc listContent, size int, truncate bool) (listFlow
 		f.ops = append(f.ops, placed{b.paint, rec.x, y})
 		y += b.h + gap
 		for _, name := range lc.recipes {
-			b := r.paragraph([]run{{name, false}}, rec.w, size, 0, 0, nil)
+			b := r.paragraph([]run{{text: name}}, rec.w, size, 0, 0, nil)
 			if y+b.h > bottom {
 				if !truncate {
 					return f, false
@@ -101,7 +101,7 @@ func (r *renderer) layoutList(lc listContent, size int, truncate bool) (listFlow
 		for _, it := range g.Items {
 			for {
 				w := cols[col].w
-				b := r.paragraph([]run{{it, false}}, w, size, indent, 0, checkboxDecor(size))
+				b := r.paragraph([]run{{text: it}}, w, size, indent, 0, checkboxDecor(size))
 				extra := 0
 				var bar block
 				if pending != "" {
@@ -137,7 +137,7 @@ func (r *renderer) layoutList(lc listContent, size int, truncate bool) (listFlow
 
 // withMore appends a "+N more" marker at the bottom of column c.
 func (f listFlow) withMore(r *renderer, c column, size, bottom, n int) listFlow {
-	b := r.paragraph([]run{{fmt.Sprintf("+%d more", n), true}}, c.w, size, 0, 0, nil)
+	b := r.paragraph([]run{{text: fmt.Sprintf("+%d more", n), bold: true}}, c.w, size, 0, 0, nil)
 	f.ops = append(f.ops, placed{b.paint, c.x, bottom - b.h})
 	return f
 }
